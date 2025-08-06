@@ -1,0 +1,21 @@
+---
+BasedOnStyle: Microsoft
+UseTab: Always
+
+Standard: Latest
+NamespaceIndentation: Inner
+AllowShortFunctionsOnASingleLine: Inline
+AlwaysBreakTemplateDeclarations: Yes
+AlignAfterOpenBracket: Align
+AllowAllArgumentsOnNextLine: true
+BreakInheritanceList: AfterColon
+ColumnLimit: 0
+AlignTrailingComments: true
+AlignConsecutiveMacros: true
+
+BreakBeforeBraces: Custom
+BraceWrapping:
+  SplitEmptyRecord: false
+  SplitEmptyFunction: false
+  BeforeLambdaBody: true
+
