@@ -37,6 +37,55 @@ void led_init()
 	gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
 }
 
+#define UART0_ID	  uart0
+#define BAUD_RATE 115200
+#define UART0_TX_PIN 13
+#define UART0_RX_PIN 12
+
+char uart0_TXBuffer[256];
+char uart0_RXBuffer[256];
+
+void init_usart_dma()
+{
+	int rxDMAChannel = dma_claim_unused_channel(false);
+	int txDMAChannel = dma_claim_unused_channel(false);
+
+	dma_channel_config rxChannel = dma_channel_get_default_config(rxDMAChannel);
+	channel_config_set_transfer_data_size(&rxChannel, DMA_SIZE_8);
+	channel_config_set_read_increment(&rxChannel, false);
+	channel_config_set_write_increment(&rxChannel, true);
+	channel_config_set_dreq(&rxChannel, DREQ_UART0_RX);
+	channel_config_set_ring(&rxChannel, false, 5);
+	channel_config_set_enable(&rxChannel, true);
+
+	dma_channel_configure(rxDMAChannel, &rxChannel, uart0_RXBuffer, &uart_get_hw(UART0_ID)->dr, 256, true);
+
+	// Configure a channel to write the same word (32 bits) repeatedly to PIO0
+	// SM0's TX FIFO, paced by the data request signal from that peripheral.
+
+	dma_channel_config txChannel = dma_channel_get_default_config(txDMAChannel);
+	channel_config_set_transfer_data_size(&txChannel, DMA_SIZE_8);
+	channel_config_set_read_increment(&txChannel, true);
+	channel_config_set_write_increment(&txChannel, false);
+	channel_config_set_dreq(&txChannel, DREQ_UART0_TX);
+
+	dma_channel_configure( txDMAChannel, &txChannel, &uart_get_hw(UART0_ID)->dr, uart0_TXBuffer, 0, false);
+}
+
+void init_usart()
+{
+	// Set the TX and RX pins by using the function select on the GPIO
+	// Set datasheet for more information on function select
+	gpio_set_function(UART0_TX_PIN, GPIO_FUNC_UART);
+	gpio_set_function(UART0_RX_PIN, GPIO_FUNC_UART);
+	// uart_set_fifo_enabled(UART_ID, true);
+
+	init_usart_dma();
+	// Set up our UART
+	uart_init(UART0_ID, 19200);
+	uart_get_hw(UART0_ID)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
+}
+
 void pico_set_led(bool led_on)
 {
 	gpio_put(PICO_DEFAULT_LED_PIN, led_on);
@@ -70,9 +119,7 @@ void cdc_task()
 			uint8_t buf[64];
 
 			uint32_t count = tud_cdc_read(buf, sizeof(buf));
-
-			// echo back to both web serial and cdc
-			echo_all(buf, count);
+			// TODO implement command processing
 		}
 	}
 }
@@ -80,28 +127,17 @@ void cdc_task()
 int main()
 {
 	bool letState = false;
+	init_usart();
+
 	led_init();
 	tusb_rhport_init_t dev_init = {
 		.role = TUSB_ROLE_DEVICE,
 		.speed = TUSB_SPEED_AUTO};
 	tusb_init(BOARD_TUD_RHPORT, &dev_init);
-
 	while (true)
 	{
 		tud_task();
 		cdc_task();
-
-		// if (tud_vendor_available())
-		// {
-		// 	letState = !letState;
-
-		// 	pico_set_led(!letState);
-
-		// 	uint32_t resp_len;
-		// 	tud_vendor_read(RxDataBuffer, sizeof(RxDataBuffer));
-		// 	resp_len = process_command(RxDataBuffer, TxDataBuffer);
-		// 	tud_vendor_write(TxDataBuffer, resp_len);
-		// }
 	}
 }
 
