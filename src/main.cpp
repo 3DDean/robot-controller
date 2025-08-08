@@ -18,9 +18,6 @@ TODO look into if the Interpolator can be used to accelerate crc computation
 TODO implement timer
 
 */
-//--------------------------------------------------------------------+
-// Configuration Descriptor
-//--------------------------------------------------------------------+
 
 static uint8_t TxDataBuffer[64];
 static uint8_t RxDataBuffer[64];
@@ -37,39 +34,37 @@ void led_init()
 	gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
 }
 
-#define UART0_ID	  uart0
-#define BAUD_RATE 115200
+#define UART0_ID	 uart0
+#define BAUD_RATE	 115200
 #define UART0_TX_PIN 13
 #define UART0_RX_PIN 12
 
-char uart0_TXBuffer[256];
-char uart0_RXBuffer[256];
+uint8_t uart0_TXBuffer[256];
+uint8_t uart0_RXBuffer[256];
 
-void init_usart_dma()
+void init_usart_dma(uart_inst_t *uartInstance, uint rxSize, uint8_t *rxBuffer, uint8_t *txBuffer)
 {
+	uart_hw_t *uartHardware = uart_get_hw(uartInstance);
 	int rxDMAChannel = dma_claim_unused_channel(false);
-	int txDMAChannel = dma_claim_unused_channel(false);
 
 	dma_channel_config rxChannel = dma_channel_get_default_config(rxDMAChannel);
 	channel_config_set_transfer_data_size(&rxChannel, DMA_SIZE_8);
 	channel_config_set_read_increment(&rxChannel, false);
 	channel_config_set_write_increment(&rxChannel, true);
-	channel_config_set_dreq(&rxChannel, DREQ_UART0_RX);
+	channel_config_set_dreq(&rxChannel, uart_get_dreq_num(uartInstance, false));
 	channel_config_set_ring(&rxChannel, false, 5);
 	channel_config_set_enable(&rxChannel, true);
 
-	dma_channel_configure(rxDMAChannel, &rxChannel, uart0_RXBuffer, &uart_get_hw(UART0_ID)->dr, 256, true);
+	dma_channel_configure(rxDMAChannel, &rxChannel, rxBuffer, &uartHardware->dr, rxSize, true);
 
-	// Configure a channel to write the same word (32 bits) repeatedly to PIO0
-	// SM0's TX FIFO, paced by the data request signal from that peripheral.
-
+	int txDMAChannel = dma_claim_unused_channel(false);
 	dma_channel_config txChannel = dma_channel_get_default_config(txDMAChannel);
 	channel_config_set_transfer_data_size(&txChannel, DMA_SIZE_8);
 	channel_config_set_read_increment(&txChannel, true);
 	channel_config_set_write_increment(&txChannel, false);
-	channel_config_set_dreq(&txChannel, DREQ_UART0_TX);
+	channel_config_set_dreq(&txChannel, uart_get_dreq_num(uartInstance, true));
 
-	dma_channel_configure( txDMAChannel, &txChannel, &uart_get_hw(UART0_ID)->dr, uart0_TXBuffer, 0, false);
+	dma_channel_configure(txDMAChannel, &txChannel, &uartHardware->dr, txBuffer, 0, false);
 }
 
 void init_usart()
@@ -80,7 +75,7 @@ void init_usart()
 	gpio_set_function(UART0_RX_PIN, GPIO_FUNC_UART);
 	// uart_set_fifo_enabled(UART_ID, true);
 
-	init_usart_dma();
+	init_usart_dma(UART0_ID, sizeof(uart0_RXBuffer) / sizeof(uart0_RXBuffer[0]), uart0_RXBuffer, uart0_TXBuffer);
 	// Set up our UART
 	uart_init(UART0_ID, 19200);
 	uart_get_hw(UART0_ID)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
