@@ -34,13 +34,24 @@ void led_init()
 	gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
 }
 
-#define UART0_ID	 uart0
-#define BAUD_RATE	 115200
-#define UART0_TX_PIN 13
-#define UART0_RX_PIN 12
+// #define BAUD_RATE	 115200
+#define BAUD_RATE	 19200
 
 uint8_t uart0_TXBuffer[256];
 uint8_t uart0_RXBuffer[256];
+
+struct uart_peripheral_config
+{
+	uint peripheral;
+	uint baudrate;
+
+	uint rxPin;
+	uint txPin;
+
+	uint rxBufferSize;
+	uint8_t *rxBuffer;
+	uint8_t *txBuffer;
+};
 
 void init_usart_dma(uart_inst_t *uartInstance, uint rxSize, uint8_t *rxBuffer, uint8_t *txBuffer)
 {
@@ -67,18 +78,36 @@ void init_usart_dma(uart_inst_t *uartInstance, uint rxSize, uint8_t *rxBuffer, u
 	dma_channel_configure(txDMAChannel, &txChannel, &uartHardware->dr, txBuffer, 0, false);
 }
 
-void init_usart()
+void init_usart(uart_peripheral_config config)
 {
+	uart_inst_t *uartInstance = uart_get_instance(config.peripheral);
 	// Set the TX and RX pins by using the function select on the GPIO
 	// Set datasheet for more information on function select
-	gpio_set_function(UART0_TX_PIN, GPIO_FUNC_UART);
-	gpio_set_function(UART0_RX_PIN, GPIO_FUNC_UART);
-	// uart_set_fifo_enabled(UART_ID, true);
+	gpio_set_function(config.rxPin, GPIO_FUNC_UART);
+	gpio_set_function(config.txPin, GPIO_FUNC_UART);
+	uart_set_fifo_enabled(uartInstance, true);
 
-	init_usart_dma(UART0_ID, sizeof(uart0_RXBuffer) / sizeof(uart0_RXBuffer[0]), uart0_RXBuffer, uart0_TXBuffer);
+	init_usart_dma(uartInstance, config.rxBufferSize, config.rxBuffer, config.txBuffer);
 	// Set up our UART
-	uart_init(UART0_ID, 19200);
-	uart_get_hw(UART0_ID)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
+	uart_init(uartInstance, config.baudrate);
+	uart_get_hw(uartInstance)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
+}
+
+void initialize_uart_devices()
+{
+	uart_peripheral_config uart0Config =
+		{
+			.peripheral = 0,
+			.baudrate = BAUD_RATE,
+
+			.rxPin = 12,
+			.txPin = 13,
+
+			.rxBufferSize = sizeof(uart0_RXBuffer) / sizeof(uart0_RXBuffer[0]),
+			.rxBuffer = uart0_RXBuffer,
+			.txBuffer = uart0_TXBuffer,
+		};
+	init_usart(uart0Config);
 }
 
 void pico_set_led(bool led_on)
@@ -122,7 +151,7 @@ void cdc_task()
 int main()
 {
 	bool letState = false;
-	init_usart();
+	initialize_uart_devices();
 
 	led_init();
 	tusb_rhport_init_t dev_init = {
