@@ -42,7 +42,7 @@ uint8_t uart0_RXBuffer[256];
 
 void initialize_uart_devices()
 {
-	uart_peripheral_config uart0Config =
+	struct uart_peripheral_config uart0Config =
 		{
 			.peripheral = 0,
 			.baudrate = BAUD_RATE,

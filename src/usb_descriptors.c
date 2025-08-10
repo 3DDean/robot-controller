@@ -70,5 +70,5 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
 
 const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 {
-	return nullptr;
+	return 0;
 }
