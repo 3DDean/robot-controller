@@ -3,6 +3,7 @@
 #include "common/tusb_types.h"
 #include "device/usbd_pvt.h"
 #include "tusb.h"
+#include <string.h>
 
 tusb_desc_device_t const desc_device =
 	{
@@ -47,9 +48,9 @@ struct usb_device_description device_description =
 				.bLength = sizeof(tusb_desc_configuration_t),
 				.bDescriptorType = TUSB_DESC_CONFIGURATION,
 				.wTotalLength = sizeof(struct usb_device_description),
-				.bNumInterfaces = 2,
+				.bNumInterfaces = USB_INTERFACE_NUMBER_TOTAL,
 				.bConfigurationValue = 1,
-				.iConfiguration = 0,
+				.iConfiguration = 4,
 				.bmAttributes = 0 | TU_BIT(7),
 				.bMaxPower = 100 / 2},
 		.systemInterfaceDescriptor =
@@ -58,13 +59,13 @@ struct usb_device_description device_description =
 					.bLength = sizeof(tusb_desc_interface_t), ///< Size of this descriptor in bytes
 					.bDescriptorType = TUSB_DESC_INTERFACE,	  ///< INTERFACE Descriptor Type
 
-					.bInterfaceNumber = USB_INTERFACE_NUMBER_TOTAL,	  ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
+					.bInterfaceNumber = USB_INTERFACE_PRIMARY_SYSTEM,	  ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
 					.bAlternateSetting = 0,							  ///< Value used to select this alternate setting for the interface identified in the prior field
 					.bNumEndpoints = SYSTEM_INTERFACE_ENDPOINT_COUNT, ///< Number of endpoints used by this interface (excluding endpoint zero). If this value is zero, this interface only uses the Default Control Pipe.
 					.bInterfaceClass = TUSB_CLASS_VENDOR_SPECIFIC,	  ///< Class code (assigned by the USB-IF). \li A value of zero is reserved for future standardization. \li If this field is set to FFH, the interface class is vendor-specific. \li All other values are reserved for assignment by the USB-IF.
 					.bInterfaceSubClass = 0,						  ///< Subclass code (assigned by the USB-IF). \n These codes are qualified by the value of the bInterfaceClass field. \li If the bInterfaceClass field is reset to zero, this field must also be reset to zero. \li If the bInterfaceClass field is not set to FFH, all values are reserved for assignment by the USB-IF.
 					.bInterfaceProtocol = 0,						  ///< Protocol code (assigned by the USB). \n These codes are qualified by the value of the bInterfaceClass and the bInterfaceSubClass fields. If an interface supports class-specific requests, this code identifies the protocols that the device uses as defined by the specification of the device class. \li If this field is reset to zero, the device does not use a class-specific protocol on this interface. \li If this field is set to FFH, the device uses a vendor-specific protocol for this interface.
-					.iInterface = 0,								  ///< Index of string descriptor describing this interface
+					.iInterface = 5,								  ///< Index of string descriptor describing this interface
 				},
 				.command = {
 					.bLength = sizeof(tusb_desc_endpoint_t),  // Size of this descriptor in bytes
@@ -132,13 +133,13 @@ struct usb_device_description device_description =
 				.bLength = sizeof(tusb_desc_interface_t), ///< Size of this descriptor in bytes
 				.bDescriptorType = TUSB_DESC_INTERFACE,	  ///< INTERFACE Descriptor Type
 
-				.bInterfaceNumber = 2,						   ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
+				.bInterfaceNumber = USB_INTERFACE_MOTOR_BUS,   ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
 				.bAlternateSetting = 0,						   ///< Value used to select this alternate setting for the interface identified in the prior field
 				.bNumEndpoints = 2,							   ///< Number of endpoints used by this interface (excluding endpoint zero). If this value is zero, this interface only uses the Default Control Pipe.
 				.bInterfaceClass = TUSB_CLASS_VENDOR_SPECIFIC, ///< Class code (assigned by the USB-IF). \li A value of zero is reserved for future standardization. \li If this field is set to FFH, the interface class is vendor-specific. \li All other values are reserved for assignment by the USB-IF.
 				.bInterfaceSubClass = 0,					   ///< Subclass code (assigned by the USB-IF). \n These codes are qualified by the value of the bInterfaceClass field. \li If the bInterfaceClass field is reset to zero, this field must also be reset to zero. \li If the bInterfaceClass field is not set to FFH, all values are reserved for assignment by the USB-IF.
 				.bInterfaceProtocol = 0,					   ///< Protocol code (assigned by the USB). \n These codes are qualified by the value of the bInterfaceClass and the bInterfaceSubClass fields. If an interface supports class-specific requests, this code identifies the protocols that the device uses as defined by the specification of the device class. \li If this field is reset to zero, the device does not use a class-specific protocol on this interface. \li If this field is set to FFH, the device uses a vendor-specific protocol for this interface.
-				.iInterface = 0,							   ///< Index of string descriptor describing this interface
+				.iInterface = 6,							   ///< Index of string descriptor describing this interface
 			},
 			.command = {
 				.bLength = sizeof(tusb_desc_endpoint_t),  // Size of this descriptor in bytes
@@ -195,9 +196,9 @@ struct usb_device_description device_description =
 uint8_t const desc_configuration[] =
 	{
 		// Config number, interface count, string index, total length, attribute, power in mA
-		TUD_CONFIG_DESCRIPTOR(1, 2, 0, CONFIG_LENGTH, 0x00, 100),
+		TUD_CONFIG_DESCRIPTOR(1, USB_INTERFACE_NUMBER_TOTAL, 4, CONFIG_LENGTH, 0x00, 100),
 		// Offset 9
-		USB_INTERFACE_DESCRIPTION(1, 0, 5, 0),
+		USB_INTERFACE_DESCRIPTION(USB_INTERFACE_PRIMARY_SYSTEM, 0, 5, 5),
 		// offset 18
 		USB_INTERRUPT_ENDPOINT(COMMAND_ENDPOINT_NUM, 64, 5),
 		// offset 25
@@ -209,7 +210,7 @@ uint8_t const desc_configuration[] =
 		// offset 46
 		USB_BULK_ENDPOINT(DIAGNOSTICS_ENDPOINT_NUM, 64),
 		// offset 53
-		USB_INTERFACE_DESCRIPTION(2, 0, 2, 0),
+		USB_INTERFACE_DESCRIPTION(USB_INTERFACE_MOTOR_BUS, 0, 2, 6),
 		// offset 62
 		USB_INTERRUPT_ENDPOINT(COMMAND_ENDPOINT_NUM, 64, 5),
 		// offset 69
@@ -238,7 +239,42 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
 	return deviceConfiguration;
 }
 
+char const *usbDescriptionStringArray[] =
+	{
+		(const char[]){0x09, 0x04}, // 0: is supported language is English (0x0409)
+		"3DDean",
+		"Pico Based Robot Controller",
+		"-1",
+		"Development board",
+		"System Interface",
+		"Motor Bus"};
+
+static uint16_t usbDescriptionString[32];
+
 const uint16_t *tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 {
-	return 0;
+	uint8_t count;
+	if (index == 0)
+	{
+		memcpy(&usbDescriptionString[1], &usbDescriptionStringArray[0], 2);
+		count = 1;
+	}
+	else
+	{
+		if (index > sizeof(usbDescriptionStringArray) / sizeof(usbDescriptionStringArray[0]))
+			return NULL;
+		
+		const char* str = usbDescriptionStringArray[index];
+
+		count = strlen(str) & 31;
+
+		for (uint8_t i = 0; i < count; i++)
+		{
+			usbDescriptionString[i+1] = str[i];
+		}
+	}
+
+	usbDescriptionString[0] = (TUSB_DESC_STRING << 8) | (2 * count + 2);
+
+	return usbDescriptionString;
 }
