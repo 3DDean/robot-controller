@@ -3,6 +3,7 @@
 #include "common/tusb_types.h"
 #include "device/usbd_pvt.h"
 #include "tusb.h"
+#include "usb_common.h"
 #include <string.h>
 
 tusb_desc_device_t const desc_device =
@@ -34,13 +35,6 @@ uint8_t const *tud_descriptor_device_cb(void)
 	return (uint8_t const *)&desc_device;
 }
 
-enum
-{
-	USB_INTERFACE_PRIMARY_SYSTEM = 0,
-	USB_INTERFACE_MOTOR_BUS,
-	USB_INTERFACE_NUMBER_TOTAL
-};
-
 const struct usb_device_description device_description =
 	{
 		.configDescription =
@@ -59,13 +53,13 @@ const struct usb_device_description device_description =
 					.bLength = sizeof(tusb_desc_interface_t), ///< Size of this descriptor in bytes
 					.bDescriptorType = TUSB_DESC_INTERFACE,	  ///< INTERFACE Descriptor Type
 
-					.bInterfaceNumber = USB_INTERFACE_PRIMARY_SYSTEM,	  ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
-					.bAlternateSetting = 0,							  ///< Value used to select this alternate setting for the interface identified in the prior field
-					.bNumEndpoints = SYSTEM_INTERFACE_ENDPOINT_COUNT, ///< Number of endpoints used by this interface (excluding endpoint zero). If this value is zero, this interface only uses the Default Control Pipe.
-					.bInterfaceClass = TUSB_CLASS_VENDOR_SPECIFIC,	  ///< Class code (assigned by the USB-IF). \li A value of zero is reserved for future standardization. \li If this field is set to FFH, the interface class is vendor-specific. \li All other values are reserved for assignment by the USB-IF.
-					.bInterfaceSubClass = 0,						  ///< Subclass code (assigned by the USB-IF). \n These codes are qualified by the value of the bInterfaceClass field. \li If the bInterfaceClass field is reset to zero, this field must also be reset to zero. \li If the bInterfaceClass field is not set to FFH, all values are reserved for assignment by the USB-IF.
-					.bInterfaceProtocol = 0,						  ///< Protocol code (assigned by the USB). \n These codes are qualified by the value of the bInterfaceClass and the bInterfaceSubClass fields. If an interface supports class-specific requests, this code identifies the protocols that the device uses as defined by the specification of the device class. \li If this field is reset to zero, the device does not use a class-specific protocol on this interface. \li If this field is set to FFH, the device uses a vendor-specific protocol for this interface.
-					.iInterface = 5,								  ///< Index of string descriptor describing this interface
+					.bInterfaceNumber = USB_INTERFACE_PRIMARY_SYSTEM,			  ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
+					.bAlternateSetting = 0,										  ///< Value used to select this alternate setting for the interface identified in the prior field
+					.bNumEndpoints = SYSTEM_INTERFACE_ENDPOINT_COUNT,			  ///< Number of endpoints used by this interface (excluding endpoint zero). If this value is zero, this interface only uses the Default Control Pipe.
+					.bInterfaceClass = TUSB_CLASS_VENDOR_SPECIFIC,				  ///< Class code (assigned by the USB-IF). \li A value of zero is reserved for future standardization. \li If this field is set to FFH, the interface class is vendor-specific. \li All other values are reserved for assignment by the USB-IF.
+					.bInterfaceSubClass = USB_INTERFACE_VENDER_SUB_CLASS_PRIMARY_SYSTEM, ///< Subclass code (assigned by the USB-IF). \n These codes are qualified by the value of the bInterfaceClass field. \li If the bInterfaceClass field is reset to zero, this field must also be reset to zero. \li If the bInterfaceClass field is not set to FFH, all values are reserved for assignment by the USB-IF.
+					.bInterfaceProtocol = USB_INTERFACE_VENDER_PROTOCOL_PRIMARY_SYSTEM,									  ///< Protocol code (assigned by the USB). \n These codes are qualified by the value of the bInterfaceClass and the bInterfaceSubClass fields. If an interface supports class-specific requests, this code identifies the protocols that the device uses as defined by the specification of the device class. \li If this field is reset to zero, the device does not use a class-specific protocol on this interface. \li If this field is set to FFH, the device uses a vendor-specific protocol for this interface.
+					.iInterface = 5,											  ///< Index of string descriptor describing this interface
 				},
 				.command = {
 					.bLength = sizeof(tusb_desc_endpoint_t),  // Size of this descriptor in bytes
@@ -133,13 +127,13 @@ const struct usb_device_description device_description =
 				.bLength = sizeof(tusb_desc_interface_t), ///< Size of this descriptor in bytes
 				.bDescriptorType = TUSB_DESC_INTERFACE,	  ///< INTERFACE Descriptor Type
 
-				.bInterfaceNumber = USB_INTERFACE_MOTOR_BUS,   ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
-				.bAlternateSetting = 0,						   ///< Value used to select this alternate setting for the interface identified in the prior field
-				.bNumEndpoints = 2,							   ///< Number of endpoints used by this interface (excluding endpoint zero). If this value is zero, this interface only uses the Default Control Pipe.
-				.bInterfaceClass = TUSB_CLASS_VENDOR_SPECIFIC, ///< Class code (assigned by the USB-IF). \li A value of zero is reserved for future standardization. \li If this field is set to FFH, the interface class is vendor-specific. \li All other values are reserved for assignment by the USB-IF.
-				.bInterfaceSubClass = 0,					   ///< Subclass code (assigned by the USB-IF). \n These codes are qualified by the value of the bInterfaceClass field. \li If the bInterfaceClass field is reset to zero, this field must also be reset to zero. \li If the bInterfaceClass field is not set to FFH, all values are reserved for assignment by the USB-IF.
-				.bInterfaceProtocol = 0,					   ///< Protocol code (assigned by the USB). \n These codes are qualified by the value of the bInterfaceClass and the bInterfaceSubClass fields. If an interface supports class-specific requests, this code identifies the protocols that the device uses as defined by the specification of the device class. \li If this field is reset to zero, the device does not use a class-specific protocol on this interface. \li If this field is set to FFH, the device uses a vendor-specific protocol for this interface.
-				.iInterface = 6,							   ///< Index of string descriptor describing this interface
+				.bInterfaceNumber = USB_INTERFACE_MOTOR_BUS,			 ///< Number of this interface. Zero-based value identifying the index in the array of concurrent interfaces supported by this configuration.
+				.bAlternateSetting = 0,									 ///< Value used to select this alternate setting for the interface identified in the prior field
+				.bNumEndpoints = 2,										 ///< Number of endpoints used by this interface (excluding endpoint zero). If this value is zero, this interface only uses the Default Control Pipe.
+				.bInterfaceClass = TUSB_CLASS_VENDOR_SPECIFIC,			 ///< Class code (assigned by the USB-IF). \li A value of zero is reserved for future standardization. \li If this field is set to FFH, the interface class is vendor-specific. \li All other values are reserved for assignment by the USB-IF.
+				.bInterfaceSubClass = USB_INTERFACE_VENDER_SUB_CLASS_MOTOR_BUS, ///< Subclass code (assigned by the USB-IF). \n These codes are qualified by the value of the bInterfaceClass field. \li If the bInterfaceClass field is reset to zero, this field must also be reset to zero. \li If the bInterfaceClass field is not set to FFH, all values are reserved for assignment by the USB-IF.
+				.bInterfaceProtocol = USB_INTERFACE_VENDER_PROTOCOL_MOTOR_CONTROL,								 ///< Protocol code (assigned by the USB). \n These codes are qualified by the value of the bInterfaceClass and the bInterfaceSubClass fields. If an interface supports class-specific requests, this code identifies the protocols that the device uses as defined by the specification of the device class. \li If this field is reset to zero, the device does not use a class-specific protocol on this interface. \li If this field is set to FFH, the device uses a vendor-specific protocol for this interface.
+				.iInterface = 6,										 ///< Index of string descriptor describing this interface
 			},
 			.command = {
 				.bLength = sizeof(tusb_desc_endpoint_t),  // Size of this descriptor in bytes

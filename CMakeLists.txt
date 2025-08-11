@@ -35,7 +35,7 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-set(SOURCE_FILES main.c usb_descriptors.c uart.c)
+set(SOURCE_FILES main.c usb_descriptors.c uart.c usb_driver.c)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
 
