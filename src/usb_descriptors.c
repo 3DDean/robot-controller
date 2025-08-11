@@ -41,7 +41,7 @@ enum
 	USB_INTERFACE_NUMBER_TOTAL
 };
 
-struct usb_device_description device_description =
+const struct usb_device_description device_description =
 	{
 		.configDescription =
 			{
@@ -218,7 +218,23 @@ uint8_t const desc_configuration[] =
 		// offset 76
 };
 
-int test = 0;
+/**
+ * @brief Compair the 2 device configurations and break if theres a difference
+ * 
+ */
+void compair_config_layouts()
+{
+	uint8_t const *deviceConfiguration = (uint8_t const *)&device_description;
+
+	for (size_t i = 0; i < sizeof(desc_configuration); i++)
+	{
+		if (deviceConfiguration[i] != desc_configuration[i])
+		{
+			TU_BREAKPOINT();
+		}
+	}
+}
+
 // Invoked when received GET CONFIGURATION DESCRIPTOR
 // Application return pointer to descriptor
 // Descriptor contents must exist long enough for transfer to complete
@@ -226,17 +242,7 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
 {
 	(void)index; // for multiple configurations
 
-	uint8_t const *deviceConfiguration = (uint8_t const *)&device_description;
-
-	for (size_t i = 0; i < sizeof(desc_configuration); i++)
-	{
-		if (deviceConfiguration[i] != desc_configuration[i])
-		{
-			TU_MESS_FAILED();
-		}
-	}
-
-	return deviceConfiguration;
+	return (uint8_t const *)&device_description;
 }
 
 char const *usbDescriptionStringArray[] =
