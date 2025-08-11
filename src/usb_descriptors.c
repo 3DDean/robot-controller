@@ -64,7 +64,7 @@ const struct usb_device_description device_description =
 				.command = {
 					.bLength = sizeof(tusb_desc_endpoint_t),  // Size of this descriptor in bytes
 					.bDescriptorType = TUSB_DESC_ENDPOINT,	  // ENDPOINT Descriptor Type
-					.bEndpointAddress = COMMAND_ENDPOINT_NUM, // The address of the endpoint
+					.bEndpointAddress = SYSTEM_COMMAND_ENDPOINT_NUM, // The address of the endpoint
 					.bmAttributes = {
 						.xfer = TUSB_XFER_INTERRUPT, // Control, ISO, Bulk, Interrupt
 						.sync = 0,					 // None, Asynchronous, Adaptive, Synchronous
@@ -76,7 +76,7 @@ const struct usb_device_description device_description =
 				.response = {
 					.bLength = sizeof(tusb_desc_endpoint_t),   // Size of this descriptor in bytes
 					.bDescriptorType = TUSB_DESC_ENDPOINT,	   // ENDPOINT Descriptor Type
-					.bEndpointAddress = RESPONSE_ENDPOINT_NUM, // The address of the endpoint
+					.bEndpointAddress = SYSTEM_RESPONSE_ENDPOINT_NUM, // The address of the endpoint
 					.bmAttributes = {
 						.xfer = TUSB_XFER_BULK, // Control, ISO, Bulk, Interrupt
 						.sync = 0,				// None, Asynchronous, Adaptive, Synchronous
@@ -138,7 +138,7 @@ const struct usb_device_description device_description =
 			.command = {
 				.bLength = sizeof(tusb_desc_endpoint_t),  // Size of this descriptor in bytes
 				.bDescriptorType = TUSB_DESC_ENDPOINT,	  // ENDPOINT Descriptor Type
-				.bEndpointAddress = COMMAND_ENDPOINT_NUM, // The address of the endpoint
+				.bEndpointAddress = MOTOR_BUS_COMMAND_ENDPOINT_NUM, // The address of the endpoint
 				.bmAttributes = {
 					.xfer = TUSB_XFER_INTERRUPT, // Control, ISO, Bulk, Interrupt
 					.sync = 0,					 // None, Asynchronous, Adaptive, Synchronous
@@ -150,7 +150,7 @@ const struct usb_device_description device_description =
 			.response = {
 				.bLength = sizeof(tusb_desc_endpoint_t),   // Size of this descriptor in bytes
 				.bDescriptorType = TUSB_DESC_ENDPOINT,	   // ENDPOINT Descriptor Type
-				.bEndpointAddress = RESPONSE_ENDPOINT_NUM, // The address of the endpoint
+				.bEndpointAddress = MOTOR_BUS_RESPONSE_ENDPOINT_NUM, // The address of the endpoint
 				.bmAttributes = {
 					.xfer = TUSB_XFER_BULK, // Control, ISO, Bulk, Interrupt
 					.sync = 0,				// None, Asynchronous, Adaptive, Synchronous
@@ -194,9 +194,9 @@ uint8_t const desc_configuration[] =
 		// Offset 9
 		USB_INTERFACE_DESCRIPTION(USB_INTERFACE_PRIMARY_SYSTEM, 0, 5, 5),
 		// offset 18
-		USB_INTERRUPT_ENDPOINT(COMMAND_ENDPOINT_NUM, 64, 5),
+		USB_INTERRUPT_ENDPOINT(SYSTEM_COMMAND_ENDPOINT_NUM, 64, 5),
 		// offset 25
-		USB_BULK_ENDPOINT(RESPONSE_ENDPOINT_NUM, 64),
+		USB_BULK_ENDPOINT(SYSTEM_RESPONSE_ENDPOINT_NUM, 64),
 		// offset 32
 		USB_INTERRUPT_ENDPOINT(NOTIFICATION_ENDPOINT_NUM, 64, 5),
 		// offset 39
@@ -206,9 +206,9 @@ uint8_t const desc_configuration[] =
 		// offset 53
 		USB_INTERFACE_DESCRIPTION(USB_INTERFACE_MOTOR_BUS, 0, 2, 6),
 		// offset 62
-		USB_INTERRUPT_ENDPOINT(COMMAND_ENDPOINT_NUM, 64, 5),
+		USB_INTERRUPT_ENDPOINT(MOTOR_BUS_COMMAND_ENDPOINT_NUM, 64, 5),
 		// offset 69
-		USB_BULK_ENDPOINT(RESPONSE_ENDPOINT_NUM, 64),
+		USB_BULK_ENDPOINT(MOTOR_BUS_RESPONSE_ENDPOINT_NUM, 64),
 		// offset 76
 };
 
