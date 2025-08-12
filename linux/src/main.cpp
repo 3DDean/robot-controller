@@ -50,6 +50,12 @@ int main(void)
 	if (deviceHandle.is_good())
 	{
 		unsigned char *buffer = new unsigned char[64];
+
+		for (size_t i = 0; i < 64; i++)
+		{
+			buffer[i] = i;
+		}
+
 		deviceHandle.reset();
 		deviceHandle.set_auto_detach_kernel_driver(1);
 
@@ -67,8 +73,8 @@ int main(void)
 
 		for (size_t i = 0; i < 15; i++)
 		{
-			deviceHandle.bulk_transfer(0x02, buffer, 8, &transfered, 100);
-			deviceHandle.bulk_transfer(0x82, buffer, 64, &transfered, 100);
+			std::cout << "Starting transfer\n";
+			deviceHandle.interrupt_transfer(0x01, buffer, 8, &transfered, 100);
 		}
 
 		//

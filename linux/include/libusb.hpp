@@ -172,6 +172,14 @@ struct usb_device_handle
 			report_error(result, "Failed to send control transfer");
 	}
 
+	void interrupt_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
+	{
+		int result = libusb_interrupt_transfer(handle, endpoint, data, length, actual_length, timeout);
+				bool hasError = result < LIBUSB_SUCCESS;
+		if (hasError)
+			report_error(result, "Failed to send interrupt transfer");
+	}
+
 	void fill_control_transfer(unsigned char *buffer)
 	{
 		struct libusb_transfer *transfer = libusb_alloc_transfer(0);
