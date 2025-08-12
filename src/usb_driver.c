@@ -3,6 +3,39 @@
 #include "tusb.h"
 #include "usb_common.h"
 
+bool open_usb_endpoints(uint8_t rhport, tusb_desc_interface_t const *desc_intf, uint16_t max_len, uint16_t *amountParsed)
+{
+	const uint8_t *p_desc = tu_desc_next(desc_intf);
+	const uint8_t *desc_end = p_desc + max_len;
+
+	uint8_t foundEndpoints = 0;
+	while (foundEndpoints < desc_intf->bNumEndpoints)
+	{
+		while ((TUSB_DESC_ENDPOINT != tu_desc_type(p_desc)) && (p_desc < desc_end))
+			p_desc = tu_desc_next(p_desc);
+
+		if (p_desc >= desc_end)
+			break;
+
+		const tusb_desc_endpoint_t *endpointDescription = (const tusb_desc_endpoint_t *)p_desc;
+
+		if (endpointDescription->bmAttributes.xfer == TUSB_XFER_ISOCHRONOUS)
+		{
+			TU_ASSERT(usbd_edpt_iso_alloc(rhport, endpointDescription->bEndpointAddress, endpointDescription->wMaxPacketSize));
+			TU_ASSERT(usbd_edpt_iso_activate(rhport, endpointDescription));
+		}
+		else
+		{
+			TU_ASSERT(usbd_edpt_open(rhport, endpointDescription));
+		}
+		foundEndpoints++;
+		p_desc = tu_desc_next(p_desc);
+	}
+
+	*amountParsed = (uint16_t)((uintptr_t)p_desc - (uintptr_t)desc_intf);
+	return true;
+}
+
 void primary_system_interface_usb_driver_init(void)
 {
 }
@@ -22,9 +55,10 @@ uint16_t primary_system_interface_usb_driver_open(uint8_t rhport, tusb_desc_inte
 				  USB_INTERFACE_VENDER_PROTOCOL_PRIMARY_SYSTEM == desc_intf->bInterfaceProtocol,
 			  0);
 
-	uint16_t const drv_len = sizeof(tusb_desc_interface_t) + (desc_intf->bNumEndpoints * sizeof(tusb_desc_endpoint_t));
+	uint16_t amountParsed = 0;
+	TU_ASSERT(open_usb_endpoints(rhport, desc_intf, max_len, &amountParsed));
 
-	return drv_len;
+	return amountParsed;
 }
 
 bool primary_system_interface_usb_driver_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request)
@@ -53,15 +87,15 @@ void motor_bus_usb_driver_reset(uint8_t rhport)
 
 uint16_t motor_bus_usb_driver_open(uint8_t rhport, tusb_desc_interface_t const *desc_intf, uint16_t max_len)
 {
-
 	TU_VERIFY(TUSB_CLASS_VENDOR_SPECIFIC == desc_intf->bInterfaceClass &&
 				  USB_INTERFACE_VENDER_SUB_CLASS_MOTOR_BUS == desc_intf->bInterfaceSubClass &&
 				  USB_INTERFACE_VENDER_PROTOCOL_MOTOR_CONTROL == desc_intf->bInterfaceProtocol,
 			  0);
 
-	uint16_t const drv_len = sizeof(tusb_desc_interface_t) + (desc_intf->bNumEndpoints * sizeof(tusb_desc_endpoint_t));
+	uint16_t amountParsed = 0;
+	TU_ASSERT(open_usb_endpoints(rhport, desc_intf, max_len, &amountParsed));
 
-	return drv_len;
+	return amountParsed;
 }
 
 bool motor_bus_usb_driver_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_control_request_t const *request)
