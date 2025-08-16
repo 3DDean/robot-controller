@@ -2,7 +2,10 @@
 #include "hardware/dma.h"
 #include "hardware/uart.h"
 
+#include "motor_bus.h"
+#include "primary_system_interface.h"
 #include "pico/stdlib.h"
+
 #include <stdio.h>
 
 #include "device/usbd_pvt.h"
@@ -75,5 +78,7 @@ int main()
 	while (true)
 	{
 		tud_task();
+		motor_bus_task();
+		primary_system_interface_task();
 	}
 }

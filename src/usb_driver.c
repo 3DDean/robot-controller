@@ -1,23 +1,89 @@
 #include "common/tusb_verify.h"
 #include "device/usbd_pvt.h"
+#include "fifo_buffer.h"
+#include "motor_bus.h"
+#include "primary_system_interface.h"
+#include "string.h"
 #include "tusb.h"
 #include "usb_common.h"
 #include <stdbool.h>
 
-#define SYSTEM_INTERFACE_RESPONSE_MAX_PACKET_SIZE 128
-#define SYSTEM_INTERFACE_COMMAND_MAX_PACKET_SIZE  64
+#define USB_PACKET_MAX_BUFFER_SIZE 64
+#define USB_BUFFER_COUNT		   8
 
-struct primary_system_interface_driver
+uint8_t usbReferenceCounter[USB_BUFFER_COUNT];
+uint8_t usbBuffers[USB_BUFFER_COUNT][USB_PACKET_MAX_BUFFER_SIZE];
+const uint8_t *usbBufferEnd = usbBuffers[USB_BUFFER_COUNT - 1] + USB_PACKET_MAX_BUFFER_SIZE;
+
+uint8_t *usbBuffer[USB_BUFFER_COUNT];
+
+struct fifo_buffer availableUsbBuffers = {
+	0,
+	USB_BUFFER_COUNT,
+	USB_BUFFER_COUNT,
+	sizeof(uint8_t *),
+	(uint8_t *)usbBuffer};
+
+void init_usb_buffer()
 {
-	uint8_t commandBuffer[SYSTEM_INTERFACE_COMMAND_MAX_PACKET_SIZE];
-};
+	memset(usbReferenceCounter, 0, sizeof(usbReferenceCounter));
+	for (int i = 0; i < USB_BUFFER_COUNT; i++)
+	{
+		usbBuffer[i] = usbBuffers[i];
+	}
+}
 
-uint8_t activeSystemBuffer = 0;
-uint8_t systemCommandBuffer[2][SYSTEM_INTERFACE_COMMAND_MAX_PACKET_SIZE];
-uint8_t motorBusCommandBuffer[128];
-
-void primary_system_interface_task()
+void ref_usb_buffer(uint8_t *ptr)
 {
+	assert(usbBuffers[0] < ptr && ptr < usbBufferEnd);
+
+	uint32_t size = ptr - usbBuffers[0];
+	uint32_t bufferIndex = size / USB_PACKET_MAX_BUFFER_SIZE;
+	usbReferenceCounter[bufferIndex]++;
+}
+
+void deref_usb_buffer(uint8_t *ptr)
+{
+	assert(usbBuffers[0] < ptr && ptr < usbBufferEnd);
+	uint32_t size = ptr - usbBuffers[0];
+	uint32_t bufferIndex = size / USB_PACKET_MAX_BUFFER_SIZE;
+
+	if (--usbReferenceCounter[bufferIndex] == 0)
+	{
+		FIFO_WRITE(availableUsbBuffers, usbBuffers[bufferIndex]);
+	}
+}
+
+uint8_t *get_available_usb_buffer()
+{
+	uint8_t *ptr = NULL;
+	if (fifo_has_data(&availableUsbBuffers))
+	{
+		FIFO_READ(availableUsbBuffers, ptr);
+		ref_usb_buffer(ptr);
+	}
+
+	return ptr;
+}
+
+uint8_t *endpointBuffers[2];
+
+uint8_t *get_endpoint_out_buffer(uint8_t rhport, uint8_t address)
+{
+	uint8_t index = tu_edpt_number(address) - 1;
+	return endpointBuffers[index];
+}
+
+// TODO fix possible stall out if all usb buffers are in use
+bool set_endpoint_out_buffer(uint8_t rhport, uint8_t address, uint8_t *ptr)
+{
+	uint8_t index = tu_edpt_number(address) - 1;
+	if (usbd_edpt_xfer(rhport, address, ptr, USB_PACKET_MAX_BUFFER_SIZE))
+	{
+		endpointBuffers[index] = ptr;
+		return true;
+	}
+	return false;
 }
 
 typedef bool (*endpoint_open_callback)(uint8_t rhport, uint8_t ep_addr);
@@ -74,7 +140,10 @@ bool primary_system_interface_open_endpoint_callback(uint8_t rhport, uint8_t add
 {
 	if (tu_edpt_dir(address) == TUSB_DIR_OUT && tu_edpt_number(address) == 0x1)
 	{
-		return usbd_edpt_xfer(rhport, address, systemCommandBuffer[activeSystemBuffer], SYSTEM_INTERFACE_RESPONSE_MAX_PACKET_SIZE);
+		// TODO Make sure the priority system interface never runs out of buffers
+		uint8_t *ptr = get_available_usb_buffer();
+
+		return set_endpoint_out_buffer(rhport, address, ptr);
 	}
 
 	return true;
@@ -99,25 +168,35 @@ bool primary_system_interface_usb_driver_control_xfer_cb(uint8_t rhport, uint8_t
 
 bool primary_system_interface_report_usb_transfer_error()
 {
-	//If we have to many errors or haven't gotten a signal in a while, we want to start shutting systems down safely
+	// If we have to many errors or haven't gotten a signal in a while, we want to start shutting systems down safely
 }
 
 bool primary_system_interface_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t result, uint32_t xferred_bytes)
 {
 	switch (ep_addr)
 	{
-	case SYSTEM_COMMAND_ENDPOINT_ADDRESS:
+	case SYSTEM_COMMAND_ENDPOINT_ADDRESS: {
+		uint8_t *endpointBuffer = get_endpoint_out_buffer(rhport, ep_addr);
 		if (XFER_RESULT_SUCCESS == result)
 		{
 			// Parse command an execute it accordingly
+			uint8_t *ptr = get_available_usb_buffer();
+			if (ptr)
+				set_endpoint_out_buffer(rhport, ep_addr, ptr);
+
+			buffer_t cmdBuffer = {
+				xferred_bytes, endpointBuffer};
+
+			primary_system_interface_submit_usb_buffer(cmdBuffer);
 		}
 		else
 		{
-			//Report transfer error
-		}
+			// TODO Report transfer error
 
-		TU_ASSERT(usbd_edpt_xfer(rhport, ep_addr, systemCommandBuffer[++activeSystemBuffer & 2], SYSTEM_INTERFACE_RESPONSE_MAX_PACKET_SIZE - xferred_bytes));
-		break;
+			set_endpoint_out_buffer(rhport, ep_addr, endpointBuffer);
+		}
+	}
+	break;
 	case SYSTEM_RESPONSE_ENDPOINT_ADDRESS:
 		break;
 	case NOTIFICATION_ENDPOINT_ADDRESS:
@@ -151,7 +230,9 @@ bool motor_bus_open_endpoint_callback(uint8_t rhport, uint8_t address)
 {
 	if (tu_edpt_dir(address) == TUSB_DIR_OUT && tu_edpt_number(address) == 0x2)
 	{
-		return usbd_edpt_xfer(rhport, address, motorBusCommandBuffer, SYSTEM_INTERFACE_RESPONSE_MAX_PACKET_SIZE);
+		uint8_t *ptr = get_available_usb_buffer();
+
+		return set_endpoint_out_buffer(rhport, address, ptr);
 	}
 
 	return true;
@@ -178,17 +259,28 @@ bool motor_bus_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t
 {
 	switch (ep_addr)
 	{
-	case MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS:
+	case MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS: {
+		uint8_t *endpointBuffer = get_endpoint_out_buffer(rhport, ep_addr);
 		if (XFER_RESULT_SUCCESS == result)
 		{
-			//Send packet to selected motor 
+			// Parse command an execute it accordingly
+			uint8_t *ptr = get_available_usb_buffer();
+			if (ptr)
+				set_endpoint_out_buffer(rhport, ep_addr, ptr);
+
+			buffer_t cmdBuffer = {
+				xferred_bytes, endpointBuffer};
+
+			motor_bus_submit_usb_buffer(cmdBuffer);
 		}
 		else
 		{
-			//Report error
-		}
+			// TODO Report transfer error
 
+			set_endpoint_out_buffer(rhport, ep_addr, endpointBuffer);
+		}
 		break;
+	}
 	case MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS:
 		break;
 	default:
