@@ -1,12 +1,12 @@
 #include "uart.h"
-#include "hardware/gpio.h"
 #include "hardware/dma.h"
+#include "hardware/gpio.h"
 
 struct uart_instance
 {
 	int txDmaChannel;
 
-	void* rxBuffer;
+	void *rxBuffer;
 	int rxSize;
 	int rxDmaChannel;
 };
@@ -46,9 +46,9 @@ int init_uart_reception_dma(uart_inst_t *uartInstance, uint rxSize, uint8_t *buf
 	return rxDMAChannel;
 }
 
-struct uart_instance* init_usart(struct uart_peripheral_config config)
+struct uart_instance *init_usart(struct uart_peripheral_config config)
 {
-	struct uart_instance* instance = uartInstances + config.peripheral;
+	struct uart_instance *instance = uartInstances + config.peripheral;
 	uart_inst_t *uartInstance = uart_get_instance(config.peripheral);
 	// Set the TX and RX pins by using the function select on the GPIO
 	// Set datasheet for more information on function select
@@ -66,9 +66,9 @@ struct uart_instance* init_usart(struct uart_peripheral_config config)
 	uart_get_hw(uartInstance)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
 }
 
-bool uart_start_send(struct uart_instance* instance, void* data, uint size)
+bool uart_start_send(struct uart_instance *instance, void *data, uint size)
 {
-	if(dma_channel_is_busy(instance->txDmaChannel))
+	if (dma_channel_is_busy(instance->txDmaChannel))
 		return false;
 
 	dma_channel_transfer_from_buffer_now(instance->txDmaChannel, data, size);
