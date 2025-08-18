@@ -8,6 +8,8 @@
 extern "C"{
 #endif
 
+struct uart_instance;
+
 struct uart_peripheral_config
 {
 	uint peripheral;
@@ -18,10 +20,12 @@ struct uart_peripheral_config
 
 	uint rxBufferSize;
 	uint8_t *rxBuffer;
-	uint8_t *txBuffer;
 };
 
-void init_usart(struct uart_peripheral_config config);
+struct uart_instance* init_usart(struct uart_peripheral_config config);
+
+//TODO add callback
+bool uart_start_send(struct uart_instance* instance, void* data, uint size);
 
 #ifdef __cplusplus
 }

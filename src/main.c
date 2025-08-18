@@ -55,7 +55,6 @@ void initialize_uart_devices()
 
 			.rxBufferSize = sizeof(uart0_RXBuffer) / sizeof(uart0_RXBuffer[0]),
 			.rxBuffer = uart0_RXBuffer,
-			.txBuffer = uart0_TXBuffer,
 		};
 	init_usart(uart0Config);
 }
