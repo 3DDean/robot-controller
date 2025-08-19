@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include <hardware/uart.h>
+#include "buffer.h"
 
 #ifdef __cplusplus
 extern "C"{
@@ -25,7 +26,7 @@ struct uart_peripheral_config
 struct uart_instance* init_usart(struct uart_peripheral_config config);
 
 //TODO add callback
-bool uart_start_send(struct uart_instance* instance, void* data, uint size);
+bool uart_start_send(struct uart_instance* instance, buffer_t data);
 
 #ifdef __cplusplus
 }

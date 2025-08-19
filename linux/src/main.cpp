@@ -1,22 +1,3 @@
-/*
- * libusb example program to list devices on the bus
- * Copyright (C) 2007 Daniel Drake <dsd@gentoo.org>
- *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
- *
- * This library is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
- *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
-
 #include <chrono>
 #include <stdio.h>
 #include <sys/types.h>
@@ -47,6 +28,13 @@ int main(void)
 		}
 	}
 
+	uint8_t testPacket[]={
+		'/',
+		0,
+		5,
+		1,2,3,4,5, 10, 14
+	};
+
 	if (deviceHandle.is_good())
 	{
 		unsigned char *buffer = new unsigned char[64];
@@ -69,12 +57,13 @@ int main(void)
 		uint8_t requestType = LIBUSB_ENDPOINT_OUT | LIBUSB_ENDPOINT_TRANSFER_TYPE_CONTROL | LIBUSB_REQUEST_TYPE_CLASS;
 
 		uint8_t requestType2 = 0x00100001B;
-		deviceHandle.control_transfer(requestType, 0x22, 0x1b, 0, nullptr, 0, 100);
 
 		for (size_t i = 0; i < 15; i++)
 		{
 			std::cout << "Starting transfer\n";
-			deviceHandle.interrupt_transfer(0x01, buffer, 8, &transfered, 100);
+			deviceHandle.interrupt_transfer(0x02, testPacket, 
+				
+				sizeof(testPacket), &transfered, 100);
 		}
 
 		//

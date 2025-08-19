@@ -6,6 +6,7 @@
 #include "uart.h"
 #include "usb_driver.h"
 #include <assert.h>
+
 #include <hardware/irq.h>
 #include <hardware/regs/dreq.h>
 #include <stdint.h>
@@ -49,45 +50,43 @@ void report_packet_processing(motor_bus_packet_state_t packetState)
 }
 
 #define MOTOR_SUBCOMMANDS_COMMANDS_MAX 8
+#define MOTOR_RECEIVING_BUFFER_SIZE	   64
 struct motor_connection
 {
 	struct uart_instance *instance;
-	struct fifo_buffer buffer;
-	buffer_t subcommands[MOTOR_SUBCOMMANDS_COMMANDS_MAX];
+	uint8_t receivingBuffer[MOTOR_RECEIVING_BUFFER_SIZE];
 };
 
-struct motor_connection motors[2] =
+#define BAUD_RATE	19200
+#define MOTOR_COUNT 1
+struct motor_connection motors[MOTOR_COUNT];
+
+void motor_init()
+{
+	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
-		{.buffer =
-			 {
-				 .head = 0,
-				 .tail = 0,
-				 .size = MOTOR_SUBCOMMANDS_COMMANDS_MAX,
-				 .stride = sizeof(struct buffer_t),
-				 .data = (uint8_t *)motors[0].subcommands,
-			 }},
-		{.buffer =
-			 {
-				 .head = 0,
-				 .tail = 0,
-				 .size = MOTOR_SUBCOMMANDS_COMMANDS_MAX,
-				 .stride = sizeof(struct buffer_t),
-				 .data = (uint8_t *)motors[1].subcommands,
-			 }}};
+		struct uart_peripheral_config uart0Config =
+			{
+				.peripheral = i,
+				.baudrate = BAUD_RATE,
+
+				.rxPin = 12,
+				.txPin = 13,
+
+				.rxBufferSize = MOTOR_RECEIVING_BUFFER_SIZE,
+				.rxBuffer = motors[i].receivingBuffer,
+			};
+		motors[i].instance = init_usart(uart0Config);
+	}
+}
 
 bool submit_command(uint8_t identifier, buffer_t command)
 {
-	if (identifier < sizeof(motors) / sizeof(motors[0]))
+	if (identifier < MOTOR_COUNT)
 	{
 		struct motor_connection *motor = motors + identifier;
 
-		if (1 < fifo_space_available(&motor->buffer))
-		{
-			buffer_t nullBuffer = {0, NULL};
-
-			FIFO_WRITE(motor->buffer, command);
-			// FIFO_WRITE(&motor->buffer, nullBuffer);
-		}
+		return uart_start_send(motor->instance, command);
 	}
 	return false;
 }
@@ -96,15 +95,15 @@ void motor_bus_task()
 {
 	while (fifo_has_data(&commandBuffer))
 	{
-		int dmaChannel[] =
-			{dma_claim_unused_channel(false),
-			 dma_claim_unused_channel(false)};
 
 		struct buffer_t currentBuffer;
 
 		FIFO_READ(commandBuffer, currentBuffer);
 
 		uint8_t *begin = currentBuffer.data;
+
+		assert(currentBuffer.data);
+
 		const uint8_t *end = buffer_end(&currentBuffer);
 
 		while (begin != end)
@@ -124,14 +123,16 @@ void motor_bus_task()
 					uint8_t identifier = *(begin + 1);
 					uint8_t packetSize = *(begin + 2);
 					uint8_t fullPacketSize = get_motor_bus_packet_full_size(packetSize);
-					if (fullPacketSize < remaining)
+					if (fullPacketSize <= remaining)
 					{
-						ref_usb_buffer(currentBuffer.data);
 						buffer_t buf = {
 							fullPacketSize,
 							begin,
 						};
-						submit_command(identifier, buf);
+						if(submit_command(identifier, buf))
+						{
+
+						}
 						// Start copy to motor bound buffer
 						// Schedule transfer
 						begin += fullPacketSize;
@@ -144,6 +145,7 @@ void motor_bus_task()
 			}
 		}
 
+		deref_usb_buffer(currentBuffer.data);
 		// Release buffer at end
 	}
 }

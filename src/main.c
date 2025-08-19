@@ -45,22 +45,6 @@ void led_init()
 uint8_t uart0_TXBuffer[256];
 uint8_t uart0_RXBuffer[256];
 
-void initialize_uart_devices()
-{
-	struct uart_peripheral_config uart0Config =
-		{
-			.peripheral = 0,
-			.baudrate = BAUD_RATE,
-
-			.rxPin = 12,
-			.txPin = 13,
-
-			.rxBufferSize = sizeof(uart0_RXBuffer) / sizeof(uart0_RXBuffer[0]),
-			.rxBuffer = uart0_RXBuffer,
-		};
-	init_usart(uart0Config);
-}
-
 void pico_set_led(bool led_on)
 {
 	gpio_put(PICO_DEFAULT_LED_PIN, led_on);
@@ -69,8 +53,8 @@ void pico_set_led(bool led_on)
 int main()
 {
 	init_usb_buffer();
+	motor_init();
 	bool letState = false;
-	initialize_uart_devices();
 
 	led_init();
 	tusb_rhport_init_t dev_init = {

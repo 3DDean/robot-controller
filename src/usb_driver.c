@@ -134,6 +134,12 @@ bool primary_system_interface_usb_driver_deinit(void)
 
 void primary_system_interface_usb_driver_reset(uint8_t rhport)
 {
+	if (endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1])
+	{
+		deref_usb_buffer(endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1]);
+		endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1] = 0;
+	}
+
 	// todo implement
 }
 
@@ -225,6 +231,11 @@ bool motor_bus_usb_driver_deinit(void)
 
 void motor_bus_usb_driver_reset(uint8_t rhport)
 {
+	if (endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1])
+	{
+		deref_usb_buffer(endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1]);
+		endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1] = 0;
+	}
 }
 
 bool motor_bus_open_endpoint_callback(uint8_t rhport, uint8_t address)

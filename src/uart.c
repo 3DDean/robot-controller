@@ -1,4 +1,5 @@
 #include "uart.h"
+#include "buffer.h"
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 
@@ -64,13 +65,15 @@ struct uart_instance *init_usart(struct uart_peripheral_config config)
 	// Set up our UART
 	uart_init(uartInstance, config.baudrate);
 	uart_get_hw(uartInstance)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
+
+	return instance;
 }
 
-bool uart_start_send(struct uart_instance *instance, void *data, uint size)
+bool uart_start_send(struct uart_instance *instance, buffer_t buff)
 {
 	if (dma_channel_is_busy(instance->txDmaChannel))
 		return false;
 
-	dma_channel_transfer_from_buffer_now(instance->txDmaChannel, data, size);
+	dma_channel_transfer_from_buffer_now(instance->txDmaChannel, buff.data, buff.size);
 	return true;
 }
