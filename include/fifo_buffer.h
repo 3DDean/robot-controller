@@ -46,11 +46,16 @@ inline uint8_t *fifo_get_head(struct fifo_buffer *buffer)
 	return buffer->data + buffer->stride * maskedIndex;
 }
 
-inline uint8_t *fifo_get_tail(struct fifo_buffer *buffer)
+inline uint8_t *fifo_get_tail_with_offset(struct fifo_buffer *buffer, uint8_t offset)
 {
-	uint8_t maskedIndex = buffer->tail & buffer->size - 1;
+	uint8_t maskedIndex = (offset + buffer->tail) & buffer->size - 1;
 
 	return buffer->data + buffer->stride * maskedIndex;
+}
+
+inline uint8_t *fifo_get_tail(struct fifo_buffer *buffer)
+{
+	return fifo_get_tail_with_offset(buffer, 0);
 }
 
 inline uint8_t *fifo_read(struct fifo_buffer *buffer)

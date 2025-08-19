@@ -52,6 +52,7 @@ void pico_set_led(bool led_on)
 
 int main()
 {
+	uart_handler_init();
 	init_usb_buffer();
 	motor_init();
 	bool letState = false;

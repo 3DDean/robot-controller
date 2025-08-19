@@ -23,6 +23,8 @@ struct uart_peripheral_config
 	uint8_t *rxBuffer;
 };
 
+void uart_handler_init();
+
 struct uart_instance* init_usart(struct uart_peripheral_config config);
 
 //TODO add callback

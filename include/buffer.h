@@ -4,7 +4,7 @@
 
 typedef struct buffer_t
 {
-	uint8_t size;
+	uint32_t size;
 	uint8_t* data;
 } buffer_t;
 
