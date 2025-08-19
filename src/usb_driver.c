@@ -35,7 +35,7 @@ void init_usb_buffer()
 
 void ref_usb_buffer(uint8_t *ptr)
 {
-	assert(usbBuffers[0] < ptr && ptr < usbBufferEnd);
+	assert(usbBuffers[0] <= ptr && ptr < usbBufferEnd);
 
 	uint32_t size = ptr - usbBuffers[0];
 	uint32_t bufferIndex = size / USB_PACKET_MAX_BUFFER_SIZE;
@@ -44,7 +44,7 @@ void ref_usb_buffer(uint8_t *ptr)
 
 void deref_usb_buffer(uint8_t *ptr)
 {
-	assert(usbBuffers[0] < ptr && ptr < usbBufferEnd);
+	assert(usbBuffers[0] <= ptr && ptr < usbBufferEnd);
 	uint32_t size = ptr - usbBuffers[0];
 	uint32_t bufferIndex = size / USB_PACKET_MAX_BUFFER_SIZE;
 
