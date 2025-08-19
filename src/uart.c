@@ -47,14 +47,12 @@ struct uart_instance uartInstances[2] =
 			 },
 		 .emptyBuffer = {0, NULL}}};
 
-uint8_t interruptCount = 0;
 void dma_handler_irq()
 {
 	if (dma_channel_get_irq0_status(uartInstances[0].txDmaChannel))
 	{
 		buffer_t buffer;
 		FIFO_READ(uartInstances[0].buffer, buffer);
-		++interruptCount;
 		deref_usb_buffer(buffer.data);
 		dma_channel_acknowledge_irq0(uartInstances[0].txDmaChannel);
 	}
@@ -150,8 +148,6 @@ struct uart_instance *init_usart(struct uart_peripheral_config config)
 
 	return instance;
 }
-
-uint8_t startCount = 0;
 
 bool uart_start_send(struct uart_instance *instance, buffer_t buffer)
 {
