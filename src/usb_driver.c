@@ -50,7 +50,8 @@ void deref_usb_buffer(uint8_t *ptr)
 
 	if (--usbReferenceCounter[bufferIndex] == 0)
 	{
-		FIFO_WRITE(availableUsbBuffers, usbBuffers[bufferIndex]);
+		uint8_t *buffPtr = usbBuffers[bufferIndex];
+		FIFO_WRITE(availableUsbBuffers, buffPtr);
 	}
 }
 
