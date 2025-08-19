@@ -1,8 +1,12 @@
 #include "motor_bus.h"
+#include "buffer.h"
 #include "fifo_buffer.h"
 #include "hardware/dma.h"
+#include "pico/stdlib.h"
+#include "uart.h"
 #include "usb_driver.h"
 #include <assert.h>
+#include <hardware/irq.h>
 #include <hardware/regs/dreq.h>
 #include <stdint.h>
 #include <string.h>
@@ -44,11 +48,49 @@ void report_packet_processing(motor_bus_packet_state_t packetState)
 {
 }
 
+#define MOTOR_SUBCOMMANDS_COMMANDS_MAX 8
 struct motor_connection
 {
-
-	// buffer_t subcommands[4];
+	struct uart_instance *instance;
+	struct fifo_buffer buffer;
+	buffer_t subcommands[MOTOR_SUBCOMMANDS_COMMANDS_MAX];
 };
+
+struct motor_connection motors[2] =
+	{
+		{.buffer =
+			 {
+				 .head = 0,
+				 .tail = 0,
+				 .size = MOTOR_SUBCOMMANDS_COMMANDS_MAX,
+				 .stride = sizeof(struct buffer_t),
+				 .data = (uint8_t *)motors[0].subcommands,
+			 }},
+		{.buffer =
+			 {
+				 .head = 0,
+				 .tail = 0,
+				 .size = MOTOR_SUBCOMMANDS_COMMANDS_MAX,
+				 .stride = sizeof(struct buffer_t),
+				 .data = (uint8_t *)motors[1].subcommands,
+			 }}};
+
+bool submit_command(uint8_t identifier, buffer_t command)
+{
+	if (identifier < sizeof(motors) / sizeof(motors[0]))
+	{
+		struct motor_connection *motor = motors + identifier;
+
+		if (1 < fifo_space_available(&motor->buffer))
+		{
+			buffer_t nullBuffer = {0, NULL};
+
+			FIFO_WRITE(motor->buffer, command);
+			// FIFO_WRITE(&motor->buffer, nullBuffer);
+		}
+	}
+	return false;
+}
 
 void motor_bus_task()
 {
@@ -74,18 +116,29 @@ void motor_bus_task()
 				{
 					report_packet_processing(MOTOR_BUS_INCOMPLETE_HEADER);
 					// release_buffer(&currentBuffer);
+					// deref_usb_buffer()
+					// TODO figure out deref chain
 				}
 				else
 				{
 					uint8_t identifier = *(begin + 1);
 					uint8_t packetSize = *(begin + 2);
-
-					if (get_motor_bus_packet_full_size(packetSize) < remaining)
+					uint8_t fullPacketSize = get_motor_bus_packet_full_size(packetSize);
+					if (fullPacketSize < remaining)
 					{
 						ref_usb_buffer(currentBuffer.data);
-
+						buffer_t buf = {
+							fullPacketSize,
+							begin,
+						};
+						submit_command(identifier, buf);
 						// Start copy to motor bound buffer
 						// Schedule transfer
+						begin += fullPacketSize;
+					}
+					else
+					{
+						// Report undersized packet
 					}
 				}
 			}
