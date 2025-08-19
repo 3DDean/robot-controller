@@ -14,7 +14,6 @@ struct fifo_buffer psiCommandBuffer = {
 
 void primary_system_interface_submit_usb_buffer(struct buffer_t buff)
 {
-	FIFO_WRITE(psiCommandBuffer, buff);
 	deref_usb_buffer(buff.data);
 }
 
