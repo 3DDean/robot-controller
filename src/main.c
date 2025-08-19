@@ -14,6 +14,8 @@
 #include "uart.h"
 #include <stdio.h>
 #include <string.h>
+#include "usb_driver.h"
+
 /*
 
 TODO implement watchdog
@@ -66,6 +68,7 @@ void pico_set_led(bool led_on)
 
 int main()
 {
+	init_usb_buffer();
 	bool letState = false;
 	initialize_uart_devices();
 
