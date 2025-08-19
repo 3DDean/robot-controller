@@ -1,10 +1,10 @@
 #ifndef FIFO_BUFFER_INCLUDE
 #define FIFO_BUFFER_INCLUDE
 
+#include <string.h>
+#include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <assert.h>
-#include "string.h"
 
 struct fifo_buffer
 {
@@ -29,20 +29,26 @@ inline bool fifo_has_data(const struct fifo_buffer *buffer)
 	return buffer->head != buffer->tail;
 }
 
-// inline uint8_t fifo_size(const struct fifo_buffer *buffer)
-// {
-// }
+inline uint8_t fifo_size(const struct fifo_buffer *buffer)
+{
+	return buffer->tail - buffer->head;
+}
+
+inline uint8_t fifo_space_available(const struct fifo_buffer *buffer)
+{
+	return buffer->size - (buffer->tail - buffer->head);
+}
 
 inline uint8_t *fifo_get_head(struct fifo_buffer *buffer)
 {
-	uint8_t maskedIndex = buffer->head & buffer->size;
+	uint8_t maskedIndex = buffer->head & buffer->size - 1;
 
 	return buffer->data + buffer->stride * maskedIndex;
 }
 
 inline uint8_t *fifo_get_tail(struct fifo_buffer *buffer)
 {
-	uint8_t maskedIndex = buffer->tail & buffer->size;
+	uint8_t maskedIndex = buffer->tail & buffer->size - 1;
 
 	return buffer->data + buffer->stride * maskedIndex;
 }
@@ -54,20 +60,14 @@ inline uint8_t *fifo_read(struct fifo_buffer *buffer)
 	return ptr;
 }
 
-// void fifo_write(struct fifo_buffer* buffer, uint8_t* data, uint8_t size)
-// {
-// 	// static_assert()
-// }
 #define FIFO_WRITE(buffer, object)                           \
 	assert(sizeof(object) == buffer.stride);                 \
 	memcpy(fifo_get_tail(&buffer), &object, sizeof(object)); \
 	fifo_push(&buffer);
 
-// (typeof(object) *)
-
-#define FIFO_READ(buffer, object)            \
-	assert(sizeof(object) == buffer.stride); \
-	memcpy(fifo_get_head(&buffer), &object, sizeof(object));\
+#define FIFO_READ(buffer, object)                            \
+	assert(sizeof(object) == buffer.stride);                 \
+	memcpy(&object, fifo_get_head(&buffer), sizeof(object)); \
 	fifo_pop(&buffer);
 
 #endif
