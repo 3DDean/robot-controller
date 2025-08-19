@@ -3,10 +3,10 @@
 #include "fifo_buffer.h"
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
+#include "hardware/irq.h"
 #include "string.h"
 #include "usb_driver.h"
 #include <stdbool.h>
-#include "hardware/irq.h"
 
 #define UART_INSTANCE_MAX_SUB_BUFFERS 8
 
@@ -35,8 +35,8 @@ struct uart_instance uartInstances[2] =
 				 .stride = sizeof(struct buffer_t),
 				 .data = (uint8_t *)uartInstances[0].subcommands,
 
-			 },	
-			 .emptyBuffer = {0, NULL}},
+			 },
+		 .emptyBuffer = {0, NULL}},
 		{.buffer =
 			 {
 				 .head = 0,
@@ -45,16 +45,13 @@ struct uart_instance uartInstances[2] =
 				 .stride = sizeof(struct buffer_t),
 				 .data = (uint8_t *)uartInstances[1].subcommands,
 			 },
-			.emptyBuffer = {0, NULL}
-			}};
+		 .emptyBuffer = {0, NULL}}};
 
 uint8_t interruptCount = 0;
 void dma_handler_irq()
 {
 	if (dma_channel_get_irq0_status(uartInstances[0].txDmaChannel))
 	{
-		// irq_set_exclusive_handler();
-		//
 		buffer_t buffer;
 		FIFO_READ(uartInstances[0].buffer, buffer);
 		++interruptCount;
@@ -81,26 +78,19 @@ void uart_handler_init()
 
 int init_uart_transfer_dma(uart_inst_t *uartInstance, struct uart_instance *instance)
 {
-	// controlChannel loads control blocks into data_chan, which executes them.
 	int controlChannel = dma_claim_unused_channel(true);
 	int txDMAChannel = dma_claim_unused_channel(false);
-	
-	// The control channel transfers two words into the data channel's control
-	// registers, then halts. The write address wraps on a two-word
-	// (eight-byte) boundary, so that the control channel writes the same two
-	// registers when it is next triggered.
 
 	dma_channel_config controlBlockConfig = dma_channel_get_default_config(controlChannel);
 	channel_config_set_transfer_data_size(&controlBlockConfig, DMA_SIZE_32);
 	channel_config_set_read_increment(&controlBlockConfig, true);
 	channel_config_set_write_increment(&controlBlockConfig, true);
-	channel_config_set_ring(&controlBlockConfig, true, 3); // 1 << 3 byte boundary on write ptr
-
+	channel_config_set_ring(&controlBlockConfig, true, 3);
 	dma_channel_configure(
 		controlChannel,
 		&controlBlockConfig,
-		&dma_hw->ch[txDMAChannel].al3_transfer_count, // Initial write address
-		&instance->subcommands[0],					  // Initial read address
+		&dma_hw->ch[txDMAChannel].al3_transfer_count,
+		&instance->subcommands[0],
 		2, false);
 
 	instance->controlBlockDMAChannel = controlChannel;
@@ -116,7 +106,7 @@ int init_uart_transfer_dma(uart_inst_t *uartInstance, struct uart_instance *inst
 
 	dma_channel_configure(txDMAChannel, &txChannel, &uartHardware->dr, NULL, 0, false);
 	dma_channel_set_irq0_enabled(txDMAChannel, true);
-	
+
 	return txDMAChannel;
 }
 
@@ -130,7 +120,7 @@ int init_uart_reception_dma(uart_inst_t *uartInstance, uint rxSize, uint8_t *buf
 	channel_config_set_read_increment(&rxChannel, false);
 	channel_config_set_write_increment(&rxChannel, true);
 	channel_config_set_dreq(&rxChannel, uart_get_dreq_num(uartInstance, false));
-	channel_config_set_ring(&rxChannel, false, 5);
+	channel_config_set_ring(&rxChannel, true, 6);
 	channel_config_set_enable(&rxChannel, true);
 
 	dma_channel_configure(rxDMAChannel, &rxChannel, buffer, &uartHardware->dr, rxSize, true);
@@ -172,7 +162,7 @@ bool uart_start_send(struct uart_instance *instance, buffer_t buffer)
 
 		FIFO_WRITE(instance->buffer, buffer);
 
-		if(!dma_channel_is_busy(instance->txDmaChannel)	&& !dma_channel_is_busy(instance->controlBlockDMAChannel))
+		if (!dma_channel_is_busy(instance->txDmaChannel) && !dma_channel_is_busy(instance->controlBlockDMAChannel))
 		{
 			dma_channel_set_read_addr(instance->controlBlockDMAChannel, fifo_get_head(&uartInstances[0].buffer), true);
 		}

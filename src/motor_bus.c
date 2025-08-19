@@ -35,7 +35,6 @@ struct fifo_buffer commandBuffer = {
 
 void motor_bus_submit_usb_buffer(struct buffer_t cmdBuff)
 {
-
 	FIFO_WRITE(commandBuffer, cmdBuff)
 }
 
@@ -129,9 +128,8 @@ void motor_bus_task()
 							fullPacketSize,
 							begin,
 						};
-						if(submit_command(identifier, buf))
+						if (submit_command(identifier, buf))
 						{
-
 						}
 						// Start copy to motor bound buffer
 						// Schedule transfer
