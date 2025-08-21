@@ -7,15 +7,12 @@
 #include "usb_driver.h"
 #include <assert.h>
 
+#include "device/usbd_pvt.h"
+#include "usb_common.h"
 #include <hardware/irq.h>
 #include <hardware/regs/dreq.h>
 #include <stdint.h>
 #include <string.h>
-
-#define MOTOR_COMMAND_SYNC_WORD '/'
-
-#define MOTOR_BUS_PACKET_HEADER_SIZE 3
-#define MOTOR_BUS_PACKET_TAIL_SIZE	 2
 
 #define MOTOR_BUS_COMMAND_BUFFER_BACKLOG_SIZE 4
 
@@ -53,12 +50,34 @@ void report_packet_processing(motor_bus_packet_state_t packetState)
 struct motor_connection
 {
 	struct uart_instance *instance;
-	uint8_t receivingBuffer[MOTOR_RECEIVING_BUFFER_SIZE];
+	uint32_t lastIndex;
 };
 
 #define BAUD_RATE	19200
 #define MOTOR_COUNT 1
 struct motor_connection motors[MOTOR_COUNT];
+
+uint8_t *motorBusResponseBackLog[MOTOR_BUS_COMMAND_BUFFER_BACKLOG_SIZE];
+
+struct fifo_buffer responseBuffer = {
+	.head = 0,
+	.tail = 0,
+	.size = 4,
+	.stride = sizeof(motorBusResponseBackLog[0]),
+	.data = (uint8_t *)motorBusResponseBackLog};
+
+void motor_bus_transmit_usb_buffer(uint8_t *ptr)
+{
+	if (fifo_space_available(&responseBuffer))
+	{
+		FIFO_WRITE(responseBuffer, ptr);
+	}
+	else
+	{
+		deref_usb_buffer(ptr);
+		// todo Report usb buffer not working
+	}
+}
 
 void motor_init()
 {
@@ -73,7 +92,6 @@ void motor_init()
 				.txPin = 13,
 
 				.rxBufferSize = MOTOR_RECEIVING_BUFFER_SIZE,
-				.rxBuffer = motors[i].receivingBuffer,
 			};
 		motors[i].instance = init_usart(uart0Config);
 	}
@@ -94,7 +112,6 @@ void motor_bus_task()
 {
 	while (fifo_has_data(&commandBuffer))
 	{
-
 		struct buffer_t currentBuffer;
 
 		FIFO_READ(commandBuffer, currentBuffer);
@@ -107,7 +124,7 @@ void motor_bus_task()
 
 		while (begin != end)
 		{
-			if (*begin == MOTOR_COMMAND_SYNC_WORD)
+			if (*begin == MOTOR_BUS_SYNCWORD)
 			{
 				uint32_t remaining = end - begin;
 				if (remaining < MOTOR_BUS_PACKET_HEADER_SIZE)
@@ -145,5 +162,17 @@ void motor_bus_task()
 
 		deref_usb_buffer(currentBuffer.data);
 		// Release buffer at end
+	}
+
+	if(!usbd_edpt_busy(0, MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS) && 
+		fifo_has_data(&responseBuffer))
+	{
+		uint8_t* ptr;
+
+		FIFO_READ(responseBuffer, ptr);
+
+		uint32_t packetSize = *(ptr+2) + MOTOR_BUS_PACKET_HEADER_SIZE + MOTOR_BUS_PACKET_TAIL_SIZE;
+
+		usbd_edpt_xfer(0, MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS, ptr, packetSize);
 	}
 }

@@ -61,9 +61,7 @@ int main(void)
 		for (size_t i = 0; i < 15; i++)
 		{
 			std::cout << "Starting transfer\n";
-			deviceHandle.interrupt_transfer(0x02, testPacket, 
-				
-				sizeof(testPacket), &transfered, 100);
+			deviceHandle.bulk_transfer(0x85, buffer, 64, &transfered, 100000);
 		}
 
 		//

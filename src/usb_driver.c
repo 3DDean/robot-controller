@@ -67,6 +67,11 @@ uint8_t *get_available_usb_buffer()
 	return ptr;
 }
 
+void submit_usb_buffer(uint8_t ep_addr, uint8_t* data, uint32_t size)
+{
+
+}
+
 uint8_t *endpointBuffers[2];
 
 uint8_t *get_endpoint_out_buffer(uint8_t rhport, uint8_t address)
@@ -294,6 +299,7 @@ bool motor_bus_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t
 		break;
 	}
 	case MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS:
+		//TODO Add system for pointer deref
 		break;
 	default:
 		return false;

@@ -1,22 +1,30 @@
 #include "uart.h"
 #include "buffer.h"
+#include "common.h"
 #include "fifo_buffer.h"
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "hardware/irq.h"
+#include "motor_bus.h"
+#include "registers/uart_enums.h"
 #include "string.h"
+#include "uart.h"
 #include "usb_driver.h"
 #include <stdbool.h>
 
+#define UART_INSTANCE_COUNT			  2
 #define UART_INSTANCE_MAX_SUB_BUFFERS 8
+#define UART_RX_BUFFER_SIZE			  64
 
 struct uart_instance
 {
+	uart_inst_t *uartInstance;
 	int txDmaChannel;
 
-	void *rxBuffer;
+	uint8_t *rxBuffer;
 	int rxSize;
 	int rxDmaChannel;
+	int rxWrapCount;
 
 	int controlBlockDMAChannel;
 
@@ -25,7 +33,7 @@ struct uart_instance
 	buffer_t emptyBuffer;
 };
 
-struct uart_instance uartInstances[2] =
+struct uart_instance uartInstances[UART_INSTANCE_COUNT] =
 	{
 		{.buffer =
 			 {
@@ -49,29 +57,101 @@ struct uart_instance uartInstances[2] =
 
 void dma_handler_irq()
 {
-	if (dma_channel_get_irq0_status(uartInstances[0].txDmaChannel))
+	for (int i = 0; i < UART_INSTANCE_COUNT; i++)
 	{
-		buffer_t buffer;
-		FIFO_READ(uartInstances[0].buffer, buffer);
-		deref_usb_buffer(buffer.data);
-		dma_channel_acknowledge_irq0(uartInstances[0].txDmaChannel);
+		if (dma_channel_get_irq0_status(uartInstances[i].txDmaChannel))
+		{
+			buffer_t buffer;
+			FIFO_READ(uartInstances[i].buffer, buffer);
+			deref_usb_buffer(buffer.data);
+			dma_channel_acknowledge_irq0(uartInstances[i].txDmaChannel);
+		}
+	}
+}
+
+void dma1_handler_irq()
+{
+	for (int i = 0; i < UART_INSTANCE_COUNT; i++)
+	{
+		if (dma_channel_get_irq1_status(uartInstances[i].rxDmaChannel))
+		{
+			if (*uartInstances[i].rxBuffer != MOTOR_BUS_SYNCWORD)
+			{
+				// We have received the header and can now set the dma copy buffer appropriately
+				*uartInstances[i].rxBuffer = MOTOR_BUS_SYNCWORD;
+				uint packetSize = *(uartInstances[i].rxBuffer + 2);
+
+				dma_channel_set_trans_count(uartInstances[i].rxDmaChannel, packetSize + 2, true);
+			}
+			else
+			{
+				// Acquire new bus and set rxWrite address to it
+				// Enable uart rx interrupt
+				uint8_t *buffer = get_available_usb_buffer();
+				*buffer = 0;
+
+				motor_bus_transmit_usb_buffer(uartInstances[i].rxBuffer);
+				uartInstances[i].rxBuffer = buffer;
+				dma_channel_set_write_addr(uartInstances[i].rxDmaChannel, buffer + 1, false);
+
+				uart_get_hw(uartInstances[i].uartInstance)->imsc |= UART_RECEIVE_INTERRUPT_MASK;
+			}
+
+			dma_channel_acknowledge_irq1(uartInstances[i].rxDmaChannel);
+		}
+	}
+}
+uint32_t rxValue;
+void uart_interrupt_handler(uint irqNum, struct uart_instance *uartDevice)
+{
+	uart_hw_t *uartHardware = uart_get_hw(uartDevice->uartInstance);
+
+	if (uartHardware->mis & UART_RECEIVE_MASKED_INTERRUPT_STATUS)
+	{
+		rxValue = uartHardware->dr;
+		if (rxValue == MOTOR_BUS_SYNCWORD)
+		{
+			dma_channel_set_trans_count(uartDevice->rxDmaChannel, 2, true);
+			uartHardware->imsc &= ~UART_RECEIVE_INTERRUPT_MASK;
+		}
+		uartHardware->icr = UART_RECEIVE_INTERRUPT_CLEAR;
+		return;
 	}
 
-	// if (dma_channel_get_irq0_status(uartInstances[1].controlBlockDMAChannel))
-	// {
-	// 	// irq_set_exclusive_handler();
-	// 	//
-	// 	buffer_t buffer;
-	// 	FIFO_READ(uartInstances[0].buffer, buffer);
+	if (uartHardware->mis & UART_RECEIVE_TIMEOUT_INTERRUPT_MASK)
+	{
+		uartHardware->icr = UART_RECEIVE_TIMEOUT_INTERRUPT_CLEAR;
+	}
 
-	// 	deref_usb_buffer(buffer.data);
-	// }
+	if (uartHardware->mis & UART_FRAMING_ERROR_INTERRUPT_MASK)
+	{
+		uartHardware->icr = UART_FRAMING_ERROR_INTERRUPT_CLEAR;
+	}
+
+	if (uartHardware->mis & UART_PARITY_ERROR_INTERRUPT_MASK)
+	{
+		uartHardware->icr = UART_PARITY_ERROR_INTERRUPT_CLEAR;
+	}
+}
+
+void uart0_interrupt_handler()
+{
+	uart_interrupt_handler(UART0_IRQ, &uartInstances[0]);
+}
+
+void uart1_interrupt_handler()
+{
+	uart_interrupt_handler(UART1_IRQ, &uartInstances[1]);
 }
 
 void uart_handler_init()
 {
-	irq_set_exclusive_handler(DMA_IRQ_0, dma_handler_irq);
-	irq_set_enabled(DMA_IRQ_0, true);
+	set_irq_handler(DMA_IRQ_0, dma_handler_irq);
+	set_irq_handler(DMA_IRQ_1, dma1_handler_irq);
+
+	set_irq_handler(UART0_IRQ, uart0_interrupt_handler);
+
+	set_irq_handler(UART1_IRQ, uart1_interrupt_handler);
 }
 
 int init_uart_transfer_dma(uart_inst_t *uartInstance, struct uart_instance *instance)
@@ -118,18 +198,24 @@ int init_uart_reception_dma(uart_inst_t *uartInstance, uint rxSize, uint8_t *buf
 	channel_config_set_read_increment(&rxChannel, false);
 	channel_config_set_write_increment(&rxChannel, true);
 	channel_config_set_dreq(&rxChannel, uart_get_dreq_num(uartInstance, false));
-	channel_config_set_ring(&rxChannel, true, 6);
+	// channel_config_set_ring(&rxChannel, false, 5);
+	dma_channel_set_irq1_enabled(rxDMAChannel, true);
+
 	channel_config_set_enable(&rxChannel, true);
 
-	dma_channel_configure(rxDMAChannel, &rxChannel, buffer, &uartHardware->dr, rxSize, true);
+	const uint transferSize = DMA_CH0_TRANS_COUNT_COUNT_BITS & (DMA_CH0_TRANS_COUNT_MODE_VALUE_TRIGGER_SELF << DMA_CH0_TRANS_COUNT_MODE_LSB);
+
+	dma_channel_configure(rxDMAChannel, &rxChannel, buffer, &uartHardware->dr, transferSize, false);
 
 	return rxDMAChannel;
 }
 
 struct uart_instance *init_usart(struct uart_peripheral_config config)
 {
-	struct uart_instance *instance = uartInstances + config.peripheral;
+	struct uart_instance *instance = &(uartInstances[config.peripheral]);
 	uart_inst_t *uartInstance = uart_get_instance(config.peripheral);
+	instance->uartInstance = uartInstance;
+	uint8_t *buffer = get_available_usb_buffer();
 
 	gpio_set_function(config.rxPin, GPIO_FUNC_UART);
 	gpio_set_function(config.txPin, GPIO_FUNC_UART);
@@ -137,14 +223,24 @@ struct uart_instance *init_usart(struct uart_peripheral_config config)
 	uart_set_fifo_enabled(uartInstance, true);
 
 	instance->txDmaChannel = init_uart_transfer_dma(uartInstance, instance);
-	instance->rxDmaChannel = init_uart_reception_dma(uartInstance, config.rxBufferSize, config.rxBuffer);
-	instance->rxBuffer = config.rxBuffer;
+	instance->rxDmaChannel = init_uart_reception_dma(uartInstance, config.rxBufferSize, buffer);
+	instance->rxBuffer = buffer;
 	instance->rxSize = config.rxBufferSize;
 
+	uart_set_irqs_enabled(uartInstance, true, false);
 	// Set up our UART
 	uart_init(uartInstance, config.baudrate);
 	// Enable UART DMA
-	uart_get_hw(uartInstance)->dmacr = UART_UARTDMACR_TXDMAE_BITS | UART_UARTDMACR_RXDMAE_BITS;
+	uart_get_hw(uartInstance)->dmacr = UART_TRANSMIT_DMA_ENABLE | UART_RECEIVE_DMA_ENABLE;
+
+	// Enable interputs
+	uart_get_hw(uartInstance)->imsc =
+		UART_RECEIVE_INTERRUPT_MASK |
+		UART_RECEIVE_TIMEOUT_INTERRUPT_MASK |
+		UART_FRAMING_ERROR_INTERRUPT_MASK |
+		UART_PARITY_ERROR_INTERRUPT_MASK;
+
+	uart_get_hw(uartInstance)->ifls &= ~UART_UARTIFLS_RXIFLSEL_BITS;
 
 	return instance;
 }
