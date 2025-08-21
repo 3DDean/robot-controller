@@ -1,3 +1,4 @@
+#include "common/tusb_types.h"
 #include "common/tusb_verify.h"
 #include "device/usbd_pvt.h"
 #include "fifo_buffer.h"
@@ -6,6 +7,7 @@
 #include "string.h"
 #include "tusb.h"
 #include "usb_common.h"
+
 #include <stdbool.h>
 
 #define USB_PACKET_MAX_BUFFER_SIZE 64
@@ -67,9 +69,13 @@ uint8_t *get_available_usb_buffer()
 	return ptr;
 }
 
-void submit_usb_buffer(uint8_t ep_addr, uint8_t* data, uint32_t size)
+uint8_t* outboundEndpointBuffers[5];
+void submit_usb_buffer(uint8_t address, uint8_t* data, uint32_t size)
 {
-
+	uint8_t index = tu_edpt_number(address) - 1;
+	assert(tu_edpt_dir(address) == TUSB_DIR_IN);
+	usbd_edpt_xfer(0, MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS, data, size);
+	outboundEndpointBuffers[index] = data;
 }
 
 uint8_t *endpointBuffers[2];
@@ -299,7 +305,13 @@ bool motor_bus_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t
 		break;
 	}
 	case MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS:
-		//TODO Add system for pointer deref
+		{
+			//TODO figure out how handle transfer fails
+			uint8_t index = (tu_edpt_number(MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS) - 1);
+
+			deref_usb_buffer(outboundEndpointBuffers[index]);
+			outboundEndpointBuffers[index] = NULL;
+		}
 		break;
 	default:
 		return false;

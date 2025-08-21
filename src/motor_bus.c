@@ -172,7 +172,6 @@ void motor_bus_task()
 		FIFO_READ(responseBuffer, ptr);
 
 		uint32_t packetSize = *(ptr+2) + MOTOR_BUS_PACKET_HEADER_SIZE + MOTOR_BUS_PACKET_TAIL_SIZE;
-
-		usbd_edpt_xfer(0, MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS, ptr, packetSize);
+		submit_usb_buffer(MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS, ptr, packetSize);
 	}
 }
