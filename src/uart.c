@@ -63,7 +63,7 @@ void dma_handler_irq()
 		{
 			buffer_t buffer;
 			FIFO_READ(uartInstances[i].buffer, buffer);
-			deref_usb_buffer(buffer.data);
+			deref_buffer(buffer.data);
 			dma_channel_acknowledge_irq0(uartInstances[i].txDmaChannel);
 		}
 	}
@@ -87,7 +87,7 @@ void dma1_handler_irq()
 			{
 				// Acquire new bus and set rxWrite address to it
 				// Enable uart rx interrupt
-				uint8_t *buffer = get_available_usb_buffer();
+				uint8_t *buffer = get_available_buffer();
 				*buffer = 0;
 
 				motor_bus_transmit_usb_buffer(uartInstances[i].rxBuffer);
@@ -215,7 +215,7 @@ struct uart_instance *init_usart(struct uart_peripheral_config config)
 	struct uart_instance *instance = &(uartInstances[config.peripheral]);
 	uart_inst_t *uartInstance = uart_get_instance(config.peripheral);
 	instance->uartInstance = uartInstance;
-	uint8_t *buffer = get_available_usb_buffer();
+	uint8_t *buffer = get_available_buffer();
 
 	gpio_set_function(config.rxPin, GPIO_FUNC_UART);
 	gpio_set_function(config.txPin, GPIO_FUNC_UART);
@@ -249,7 +249,7 @@ bool uart_start_send(struct uart_instance *instance, buffer_t buffer)
 {
 	if (2 <= fifo_space_available(&instance->buffer))
 	{
-		ref_usb_buffer(buffer.data);
+		ref_buffer(buffer.data);
 		memset(fifo_get_tail_with_offset(&uartInstances[0].buffer, 1), 0, sizeof(buffer_t));
 
 		FIFO_WRITE(instance->buffer, buffer);

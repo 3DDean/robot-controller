@@ -10,65 +10,6 @@
 
 #include <stdbool.h>
 
-#define USB_PACKET_MAX_BUFFER_SIZE 64
-#define USB_BUFFER_COUNT		   8
-
-uint8_t usbReferenceCounter[USB_BUFFER_COUNT];
-uint8_t usbBuffers[USB_BUFFER_COUNT][USB_PACKET_MAX_BUFFER_SIZE];
-const uint8_t *usbBufferEnd = usbBuffers[USB_BUFFER_COUNT - 1] + USB_PACKET_MAX_BUFFER_SIZE;
-
-uint8_t *usbBuffer[USB_BUFFER_COUNT];
-
-struct fifo_buffer availableUsbBuffers = {
-	0,
-	USB_BUFFER_COUNT,
-	USB_BUFFER_COUNT,
-	sizeof(uint8_t *),
-	(uint8_t *)usbBuffer};
-
-void init_usb_buffer()
-{
-	memset(usbReferenceCounter, 0, sizeof(usbReferenceCounter));
-	for (int i = 0; i < USB_BUFFER_COUNT; i++)
-	{
-		usbBuffer[i] = usbBuffers[i];
-	}
-}
-
-void ref_usb_buffer(uint8_t *ptr)
-{
-	assert(usbBuffers[0] <= ptr && ptr < usbBufferEnd);
-
-	uint32_t size = ptr - usbBuffers[0];
-	uint32_t bufferIndex = size / USB_PACKET_MAX_BUFFER_SIZE;
-	usbReferenceCounter[bufferIndex]++;
-}
-
-void deref_usb_buffer(uint8_t *ptr)
-{
-	assert(usbBuffers[0] <= ptr && ptr < usbBufferEnd);
-	uint32_t size = ptr - usbBuffers[0];
-	uint32_t bufferIndex = size / USB_PACKET_MAX_BUFFER_SIZE;
-
-	if (--usbReferenceCounter[bufferIndex] == 0)
-	{
-		uint8_t *buffPtr = usbBuffers[bufferIndex];
-		FIFO_WRITE(availableUsbBuffers, buffPtr);
-	}
-}
-
-uint8_t *get_available_usb_buffer()
-{
-	uint8_t *ptr = NULL;
-	if (fifo_has_data(&availableUsbBuffers))
-	{
-		FIFO_READ(availableUsbBuffers, ptr);
-		ref_usb_buffer(ptr);
-	}
-
-	return ptr;
-}
-
 uint8_t *outboundEndpointBuffers[5];
 void submit_usb_buffer(uint8_t address, uint8_t *data, uint32_t size)
 {
@@ -90,7 +31,7 @@ uint8_t *get_endpoint_out_buffer(uint8_t rhport, uint8_t address)
 bool set_endpoint_out_buffer(uint8_t rhport, uint8_t address, uint8_t *ptr)
 {
 	uint8_t index = tu_edpt_number(address) - 1;
-	if (usbd_edpt_xfer(rhport, address, ptr, USB_PACKET_MAX_BUFFER_SIZE))
+	if (usbd_edpt_xfer(rhport, address, ptr, PACKET_MAX_BUFFER_SIZE))
 	{
 		endpointBuffers[index] = ptr;
 		return true;
@@ -147,7 +88,7 @@ void primary_system_interface_usb_driver_reset(uint8_t rhport)
 {
 	if (endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1])
 	{
-		deref_usb_buffer(endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1]);
+		deref_buffer(endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1]);
 		endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1] = 0;
 	}
 
@@ -159,7 +100,7 @@ bool primary_system_interface_open_endpoint_callback(uint8_t rhport, uint8_t add
 	if (tu_edpt_dir(address) == TUSB_DIR_OUT && tu_edpt_number(address) == 0x1)
 	{
 		// TODO Make sure the priority system interface never runs out of buffers
-		uint8_t *ptr = get_available_usb_buffer();
+		uint8_t *ptr = get_available_buffer();
 
 		return set_endpoint_out_buffer(rhport, address, ptr);
 	}
@@ -198,7 +139,7 @@ bool primary_system_interface_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr
 		if (XFER_RESULT_SUCCESS == result)
 		{
 			// Parse command an execute it accordingly
-			uint8_t *ptr = get_available_usb_buffer();
+			uint8_t *ptr = get_available_buffer();
 			if (ptr)
 				set_endpoint_out_buffer(rhport, ep_addr, ptr);
 
@@ -244,7 +185,7 @@ void motor_bus_usb_driver_reset(uint8_t rhport)
 {
 	if (endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1])
 	{
-		deref_usb_buffer(endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1]);
+		deref_buffer(endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1]);
 		endpointBuffers[MOTOR_BUS_COMMAND_ENDPOINT_ADDRESS - 1] = 0;
 	}
 }
@@ -253,7 +194,7 @@ bool motor_bus_open_endpoint_callback(uint8_t rhport, uint8_t address)
 {
 	if (tu_edpt_dir(address) == TUSB_DIR_OUT && tu_edpt_number(address) == 0x2)
 	{
-		uint8_t *ptr = get_available_usb_buffer();
+		uint8_t *ptr = get_available_buffer();
 
 		return set_endpoint_out_buffer(rhport, address, ptr);
 	}
@@ -287,7 +228,7 @@ bool motor_bus_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t
 		if (XFER_RESULT_SUCCESS == result)
 		{
 			// Parse command an execute it accordingly
-			uint8_t *ptr = get_available_usb_buffer();
+			uint8_t *ptr = get_available_buffer();
 			if (ptr)
 				set_endpoint_out_buffer(rhport, ep_addr, ptr);
 
@@ -308,7 +249,7 @@ bool motor_bus_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t
 		// TODO figure out how handle transfer fails
 		uint8_t index = (tu_edpt_number(MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS) - 1);
 
-		deref_usb_buffer(outboundEndpointBuffers[index]);
+		deref_buffer(outboundEndpointBuffers[index]);
 		outboundEndpointBuffers[index] = NULL;
 	}
 	break;

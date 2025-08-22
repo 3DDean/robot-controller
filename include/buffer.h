@@ -2,6 +2,9 @@
 #define BUFFER_INCLUDE
 #include <stdint.h>
 
+#define PACKET_MAX_BUFFER_SIZE 64
+#define BUFFER_COUNT		   8
+
 typedef struct buffer_t
 {
 	uint32_t size;
@@ -12,5 +15,14 @@ inline const uint8_t* buffer_end(const buffer_t* buffer)
 {
 	return buffer->data + buffer->size;
 }
+
+void init_buffer();
+
+void ref_buffer(uint8_t *ptr);
+
+void deref_buffer(uint8_t *ptr);
+
+uint8_t *get_available_buffer();
+
 
 #endif

@@ -74,7 +74,7 @@ void motor_bus_transmit_usb_buffer(uint8_t *ptr)
 	}
 	else
 	{
-		deref_usb_buffer(ptr);
+		deref_buffer(ptr);
 		// todo Report usb buffer not working
 	}
 }
@@ -131,7 +131,7 @@ void motor_bus_task()
 				{
 					report_packet_processing(MOTOR_BUS_INCOMPLETE_HEADER);
 					// release_buffer(&currentBuffer);
-					// deref_usb_buffer()
+					// deref_buffer()
 					// TODO figure out deref chain
 				}
 				else
@@ -160,7 +160,7 @@ void motor_bus_task()
 			}
 		}
 
-		deref_usb_buffer(currentBuffer.data);
+		deref_buffer(currentBuffer.data);
 		// Release buffer at end
 	}
 
