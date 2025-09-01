@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "usb_driver.h"
+#include "i2c.h"
 
 /*
 
@@ -56,6 +57,7 @@ int main()
 	init_buffer();
 	motor_init();
 	bool letState = false;
+	i2c_instance* instance = init_i2c(0);
 
 	led_init();
 	tusb_rhport_init_t dev_init = {
