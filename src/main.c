@@ -57,7 +57,7 @@ int main()
 	init_buffer();
 	motor_init();
 	bool letState = false;
-	i2c_instance* instance = init_i2c(0);
+	i2c_instance* instance = init_i2c(0, 1e6);
 
 	led_init();
 	tusb_rhport_init_t dev_init = {

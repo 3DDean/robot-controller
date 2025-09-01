@@ -69,9 +69,8 @@ dma_channel_config init_reception_ctl_register(i2c_instance *instance)
 
 uint result = 0;
 
-i2c_instance *init_i2c(uint index)
+i2c_instance *init_i2c(uint index, uint baudrate)
 {
-	uint baudrate = 1e6;
 	gpio_set_function(0, GPIO_FUNC_I2C);
 	gpio_set_function(1, GPIO_FUNC_I2C);
 
