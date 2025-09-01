@@ -2,10 +2,10 @@
 #include "hardware/dma.h"
 #include "hardware/gpio.h"
 #include "i2c.h"
+#include "icm200948_regs.h"
 #include "stdint.h"
 #include <pico/time.h>
 #include <stdbool.h>
-#include "icm200948_regs.h"
 
 typedef struct dma_transfer_request
 {
@@ -31,8 +31,6 @@ typedef struct i2c_instance
 } i2c_instance;
 
 i2c_instance i2cInstances[2];
-
-float imuData[11];
 
 void schedule_transfer(i2c_instance *instance, void *ptr, uint32_t size)
 {
@@ -67,7 +65,13 @@ dma_channel_config init_reception_ctl_register(i2c_instance *instance)
 	return transceiverConfig;
 }
 
-uint result = 0;
+// uint result = 0;
+// Could use dma incr write rev to set stop bit then send data
+
+i2c_inst_t *get_i2c_inst(i2c_instance *ptr)
+{
+	return ptr->instance;
+}
 
 i2c_instance *init_i2c(uint index, uint baudrate)
 {
@@ -95,8 +99,8 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 
 	i2cInstances[index].requests[1].config = init_reception_ctl_register(&i2cInstances[index]);
 	i2cInstances[index].requests[1].readAddress = (void *)&i2cInstances[index].instance->hw->data_cmd;
-	i2cInstances[index].requests[1].writeAddress = (void *)imuData;
-	i2cInstances[index].requests[1].transferCount = sizeof(imuData);
+	// i2cInstances[index].requests[1].writeAddress = (void *)imuData;
+	// i2cInstances[index].requests[1].transferCount = sizeof(imuData);
 
 	dma_channel_config controlBlockConfig = dma_channel_get_default_config(i2cInstances[index].controlChannel);
 
@@ -126,75 +130,5 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 	i2cInstances[index].instance->hw->data_cmd = 0 | 1 << 10;
 	// uint8_t enableDevice[2] = {7, 63};
 
-	// Initially used Adafruit's Adafruit_icm20x arduino library to get this working
-	uint8_t addr = 0x69;
-
-	uint8_t resetDevice[2] = {0x06, 0x80};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, resetDevice, sizeof(resetDevice), false);
-
-	sleep_ms(20);
-
-	uint8_t powerManagement[2] = {PWR_MGMT_1_REG_ADDR, 0};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, powerManagement, sizeof(powerManagement), false);
-
-	uint8_t dmpReset[2] = {USER_CTRL_REG_ADDR, 1 << 3};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, dmpReset, sizeof(dmpReset), false);
-
-	uint8_t userCtrl[2] = {USER_CTRL_REG_ADDR, 1 << 7};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, userCtrl, sizeof(userCtrl), false);
-
-	uint8_t setBank[2] = {REG_BANK_SEL_REG_ADDR, (2 & 0b11) << 4};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, setBank, sizeof(setBank), false);
-
-	float gyroScaleFactor = 16.4;
-	uint8_t gyroConfig[2] = {GYRO_CONFIG_1_REG_ADDR, 1 | 3 << 1 | 2 << 3};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, gyroConfig, sizeof(gyroConfig), false);
-
-	float accelScaleFactor = 2048;
-	uint8_t accelConfig[2] = {ACCEL_CONFIG_REG_ADDR, 1 | 3 << 1 | 2 << 3};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, accelConfig, sizeof(accelConfig), false);
-
-	uint8_t gyroDivider[2] = {GYRO_SMPLRT_DIV_REG_ADDR, 1};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, gyroDivider, sizeof(gyroDivider), false);
-
-	uint8_t accelDivider[3] = {ACCEL_SMPLRT_DIV_1_REG_ADDR, 0, 1};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, accelDivider, sizeof(accelDivider), false);
-
-	uint8_t setBank0[2] = {REG_BANK_SEL_REG_ADDR, 0};
-	result = i2c_write_blocking(i2cInstances[index].instance, addr, setBank0, sizeof(setBank0), false);
-
-	// TODO set gyroscope and accelerometer offset
-
-	while (true)
-	{
-
-		uint8_t buffer[14 + 9];
-
-		uint8_t command = 45;
-		result = i2c_write_blocking(i2cInstances[index].instance, addr, &command, sizeof(command), true);
-		result = i2c_read_blocking(i2cInstances[index].instance, addr, (uint8_t *)buffer, sizeof(buffer), false);
-
-		// i2c read result
-		imuData[0] = result;
-
-		// Accelerometer
-		imuData[1] = (int16_t)(buffer[0] << 8 | buffer[1]) / accelScaleFactor;
-		imuData[2] = (int16_t)(buffer[2] << 8 | buffer[3]) / accelScaleFactor;
-		imuData[3] = (int16_t)(buffer[4] << 8 | buffer[5]) / accelScaleFactor;
-
-		// Gyroscope
-		imuData[4] = (int16_t)(buffer[6] << 8 | buffer[7]) / gyroScaleFactor;
-		imuData[5] = (int16_t)(buffer[8] << 8 | buffer[9]) / gyroScaleFactor;
-		imuData[6] = (int16_t)(buffer[10] << 8 | buffer[11]) / gyroScaleFactor;
-
-		// Temperature
-		imuData[7] = buffer[12] << 8 | buffer[13];
-
-		// Magnetometer
-		imuData[8] = ((buffer[16] << 8) | (buffer[15] & 0xFF)); // Mag data is read little endian
-		imuData[9] = ((buffer[18] << 8) | (buffer[17] & 0xFF));
-		imuData[10] = ((buffer[20] << 8) | (buffer[19] & 0xFF));
-
-		sleep_ms(20);
-	}
+	return &i2cInstances[index];
 }

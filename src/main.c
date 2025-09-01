@@ -3,19 +3,21 @@
 #include "hardware/uart.h"
 
 #include "motor_bus.h"
-#include "primary_system_interface.h"
 #include "pico/stdlib.h"
+#include "primary_system_interface.h"
 
 #include <stdio.h>
 
 #include "device/usbd_pvt.h"
 #include "tusb.h"
 
+#include "i2c.h"
+#include "icm_200948.h"
 #include "uart.h"
+#include "usb_common.h"
+#include "usb_driver.h"
 #include <stdio.h>
 #include <string.h>
-#include "usb_driver.h"
-#include "i2c.h"
 
 /*
 
@@ -51,13 +53,37 @@ void pico_set_led(bool led_on)
 	gpio_put(PICO_DEFAULT_LED_PIN, led_on);
 }
 
+/* todo setup isochornous
+ */
+
+typedef struct imu_data
+{
+	vec3_float_t accelerometer;
+	vec3_float_t gyroscope;
+} imu_data_t;
+
+imu_data_t data;
+
+void read_imu_data(icm200948_t *ptr)
+{
+	data.accelerometer = icm200948_get_accelerometer_data(ptr);
+	data.gyroscope = icm200948_get_gyroscope_data(ptr);
+}
+
+i2c_instance *instance;
 int main()
 {
 	uart_handler_init();
 	init_buffer();
 	motor_init();
 	bool letState = false;
-	i2c_instance* instance = init_i2c(0, 1e6);
+	instance = init_i2c(0, 1e6);
+
+	icm200948_t *imu;
+	{
+		i2c_inst_t *inst = get_i2c_inst(instance);
+		imu = icm200949_init(inst, 0x69);
+	}
 
 	led_init();
 	tusb_rhport_init_t dev_init = {
@@ -69,5 +95,16 @@ int main()
 		tud_task();
 		motor_bus_task();
 		primary_system_interface_task();
+
+		icm200948_read_sensor_data(imu);
+		read_imu_data(imu);
+		if (usbd_edpt_ready(0, ODOMETRY_ENDPOINT_ADDRESS))
+		{
+			usbd_edpt_claim(0, ODOMETRY_ENDPOINT_ADDRESS);
+
+			usbd_edpt_xfer(0, ODOMETRY_ENDPOINT_ADDRESS, (uint8_t *)&data, sizeof(data));
+
+			usbd_edpt_release(0, ODOMETRY_ENDPOINT_ADDRESS);
+		}
 	}
 }
