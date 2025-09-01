@@ -5,6 +5,7 @@
 #include "stdint.h"
 #include <pico/time.h>
 #include <stdbool.h>
+#include "icm200948_regs.h"
 
 typedef struct dma_transfer_request
 {
@@ -133,33 +134,33 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 
 	sleep_ms(20);
 
-	uint8_t powerManagement[2] = {0x06, 0};
+	uint8_t powerManagement[2] = {PWR_MGMT_1_REG_ADDR, 0};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, powerManagement, sizeof(powerManagement), false);
 
-	uint8_t dmpReset[2] = {0x03, 1 << 3};
+	uint8_t dmpReset[2] = {USER_CTRL_REG_ADDR, 1 << 3};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, dmpReset, sizeof(dmpReset), false);
 
-	uint8_t userCtrl[2] = {0x03, 1 << 7};
+	uint8_t userCtrl[2] = {USER_CTRL_REG_ADDR, 1 << 7};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, userCtrl, sizeof(userCtrl), false);
 
-	uint8_t setBank[2] = {0x7f, (2 & 0b11) << 4};
+	uint8_t setBank[2] = {REG_BANK_SEL_REG_ADDR, (2 & 0b11) << 4};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, setBank, sizeof(setBank), false);
 
 	float gyroScaleFactor = 16.4;
-	uint8_t gyroConfig[2] = {0x01, 1 | 3 << 1 | 2 << 3};
+	uint8_t gyroConfig[2] = {GYRO_CONFIG_1_REG_ADDR, 1 | 3 << 1 | 2 << 3};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, gyroConfig, sizeof(gyroConfig), false);
 
 	float accelScaleFactor = 2048;
-	uint8_t accelConfig[2] = {0x14, 1 | 3 << 1 | 2 << 3};
+	uint8_t accelConfig[2] = {ACCEL_CONFIG_REG_ADDR, 1 | 3 << 1 | 2 << 3};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, accelConfig, sizeof(accelConfig), false);
 
-	uint8_t gyroDivider[2] = {0x00, 1};
+	uint8_t gyroDivider[2] = {GYRO_SMPLRT_DIV_REG_ADDR, 1};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, gyroDivider, sizeof(gyroDivider), false);
 
-	uint8_t accelDivider[3] = {0x10, 0, 1};
+	uint8_t accelDivider[3] = {ACCEL_SMPLRT_DIV_1_REG_ADDR, 0, 1};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, accelDivider, sizeof(accelDivider), false);
 
-	uint8_t setBank0[2] = {0x7f, 0};
+	uint8_t setBank0[2] = {REG_BANK_SEL_REG_ADDR, 0};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, setBank0, sizeof(setBank0), false);
 
 	// TODO set gyroscope and accelerometer offset
@@ -177,14 +178,14 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 		imuData[0] = result;
 
 		// Accelerometer
-		imuData[1] = (buffer[0] << 8 | buffer[1]) / accelScaleFactor;
-		imuData[2] = (buffer[2] << 8 | buffer[3]) / accelScaleFactor;
-		imuData[3] = (buffer[4] << 8 | buffer[5]) / accelScaleFactor;
+		imuData[1] = (int16_t)(buffer[0] << 8 | buffer[1]) / accelScaleFactor;
+		imuData[2] = (int16_t)(buffer[2] << 8 | buffer[3]) / accelScaleFactor;
+		imuData[3] = (int16_t)(buffer[4] << 8 | buffer[5]) / accelScaleFactor;
 
 		// Gyroscope
-		imuData[4] = (buffer[6] << 8 | buffer[7]) / gyroScaleFactor;
-		imuData[5] = (buffer[8] << 8 | buffer[9]) / gyroScaleFactor;
-		imuData[6] = (buffer[10] << 8 | buffer[11]) / gyroScaleFactor;
+		imuData[4] = (int16_t)(buffer[6] << 8 | buffer[7]) / gyroScaleFactor;
+		imuData[5] = (int16_t)(buffer[8] << 8 | buffer[9]) / gyroScaleFactor;
+		imuData[6] = (int16_t)(buffer[10] << 8 | buffer[11]) / gyroScaleFactor;
 
 		// Temperature
 		imuData[7] = buffer[12] << 8 | buffer[13];
