@@ -35,7 +35,6 @@ float imuData[11];
 
 void schedule_transfer(i2c_instance *instance, void *ptr, uint32_t size)
 {
-
 }
 
 void schedule_reception(i2c_instance *instance, void *ptr, uint32_t size)
@@ -126,7 +125,7 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 	i2cInstances[index].instance->hw->data_cmd = 0 | 1 << 10;
 	// uint8_t enableDevice[2] = {7, 63};
 
-	//Initially use Adafruit's Adafruit_icm20x arduino library to get this working
+	// Initially used Adafruit's Adafruit_icm20x arduino library to get this working
 	uint8_t addr = 0x69;
 
 	uint8_t resetDevice[2] = {0x06, 0x80};
@@ -162,8 +161,8 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 
 	uint8_t setBank0[2] = {0x7f, 0};
 	result = i2c_write_blocking(i2cInstances[index].instance, addr, setBank0, sizeof(setBank0), false);
-	
-	//TODO set gyroscope and accelerometer offset
+
+	// TODO set gyroscope and accelerometer offset
 
 	while (true)
 	{
@@ -174,23 +173,23 @@ i2c_instance *init_i2c(uint index, uint baudrate)
 		result = i2c_write_blocking(i2cInstances[index].instance, addr, &command, sizeof(command), true);
 		result = i2c_read_blocking(i2cInstances[index].instance, addr, (uint8_t *)buffer, sizeof(buffer), false);
 
-		//i2c read result
+		// i2c read result
 		imuData[0] = result;
 
-		//Accelerometer
+		// Accelerometer
 		imuData[1] = (buffer[0] << 8 | buffer[1]) / accelScaleFactor;
 		imuData[2] = (buffer[2] << 8 | buffer[3]) / accelScaleFactor;
 		imuData[3] = (buffer[4] << 8 | buffer[5]) / accelScaleFactor;
 
-		//Gyroscope
+		// Gyroscope
 		imuData[4] = (buffer[6] << 8 | buffer[7]) / gyroScaleFactor;
 		imuData[5] = (buffer[8] << 8 | buffer[9]) / gyroScaleFactor;
 		imuData[6] = (buffer[10] << 8 | buffer[11]) / gyroScaleFactor;
 
-		//Temperature
+		// Temperature
 		imuData[7] = buffer[12] << 8 | buffer[13];
 
-		//Magnetometer
+		// Magnetometer
 		imuData[8] = ((buffer[16] << 8) | (buffer[15] & 0xFF)); // Mag data is read little endian
 		imuData[9] = ((buffer[18] << 8) | (buffer[17] & 0xFF));
 		imuData[10] = ((buffer[20] << 8) | (buffer[19] & 0xFF));
