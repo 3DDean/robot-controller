@@ -4,10 +4,7 @@
 #include <stdint.h>
 #include <sys/types.h>
 
-// //TODO setup dma interface
-/*
-
-*/
+//TODO setup dma interface
 
 // Gyro scale factor GYRO_FS_SEL
 const float icm200948_GyroScaleFactor[4] =
@@ -227,6 +224,3 @@ icm200948_t *icm200949_init(i2c_inst_t *instance, uint8_t addr)
 	result = icm200949_set_bank(&icmDevice, 0);
 	return ptr;
 }
-
-// void power_managment_
-// void set
