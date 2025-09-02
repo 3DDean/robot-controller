@@ -206,6 +206,15 @@ struct usb_device_handle
 			report_error(result, "Failed to send transfer");
 	}
 
+	void schedule_iso_packets(unsigned char endpoint, uint8_t *buffer, int frameSize, int numFrames, libusb_transfer_cb_fn callback, void *userPtr)
+	{
+		struct libusb_transfer *transfer = libusb_alloc_transfer(numFrames);
+
+		libusb_fill_iso_transfer(transfer, handle, endpoint, buffer, frameSize * numFrames, numFrames, callback, userPtr, 0);
+		libusb_set_iso_packet_lengths(transfer, frameSize);
+		libusb_submit_transfer(transfer);
+	}
+
 	bool is_good() const
 	{
 		return handle;
@@ -384,6 +393,11 @@ struct usb_context
 			report_error(size, "Failed to get device list");
 
 		return std::move(usb_device_list(size, listPtr));
+	}
+
+	int handle_events()
+	{
+		return libusb_handle_events(context);
 	}
 
   private:

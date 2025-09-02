@@ -10,6 +10,49 @@
 
 #include <iostream>
 
+struct vec3
+{
+	float x, y, z;
+};
+
+struct imu
+{
+	vec3 accelerometer;
+	vec3 gyroscope;
+};
+
+// Initially taken from here https://github.com/libusb/libusb/discussions/1531
+void iso_packet_handle_transfer_callback(struct libusb_transfer *transfer)
+{
+	if (transfer->status != LIBUSB_TRANSFER_COMPLETED)
+	{
+		fprintf(stderr, "Error: transfer status %d\n", transfer->status);
+		// libusb_free_transfer(transfer);
+		// // do_exit = 3;
+		// return;
+	}
+	else
+	{
+		imu *data = (imu *)transfer->buffer;
+
+		// counter++;
+		// printf("Transfer %d completed, length:%u bytes\n", counter, transfer->length);
+		std::cout << "Imu Measurement {"
+				  << data->accelerometer.x << ", " << data->accelerometer.y << ", " << data->accelerometer.z << "}, {"
+				  << data->gyroscope.x << ", " << data->gyroscope.y << ", " << data->gyroscope.z << "}\n";
+	}
+
+	int rc = libusb_submit_transfer(transfer);
+	if (rc < 0)
+	{
+		fprintf(stderr, "Error re-submitting iso transfer: %s\n", libusb_strerror(rc));
+		// do_exit = 4;
+		libusb_free_transfer(transfer);
+
+		return;
+	}
+}
+
 int main(void)
 {
 	usb_library usbLibrary; // Initialize the library
@@ -27,13 +70,6 @@ int main(void)
 			deviceHandle = device.open();
 		}
 	}
-
-	uint8_t testPacket[]={
-		'/',
-		0,
-		5,
-		1,2,3,4,5, 10, 14
-	};
 
 	if (deviceHandle.is_good())
 	{
@@ -56,19 +92,21 @@ int main(void)
 
 		uint8_t requestType = LIBUSB_ENDPOINT_OUT | LIBUSB_ENDPOINT_TRANSFER_TYPE_CONTROL | LIBUSB_REQUEST_TYPE_CLASS;
 
-		uint8_t requestType2 = 0x00100001B;
+		const size_t count = 16;
 
-		for (size_t i = 0; i < 15; i++)
+		imu idomBuffer[count];
+		deviceHandle.schedule_iso_packets(0x83, (uint8_t *)idomBuffer, sizeof(idomBuffer[0]), count, iso_packet_handle_transfer_callback, nullptr);
+
+		for (size_t i = 0; i < 150; i++)
 		{
-			std::cout << "Starting transfer\n";
-			deviceHandle.bulk_transfer(0x85, buffer, 64, &transfered, 100000);
+			int rc = usbContext.handle_events();
+			if (rc != LIBUSB_SUCCESS)
+			{
+			}
+
+			std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		}
 
-		//
-		// // deviceHandle.bulk_transfer(0x02, buffer, 8, &transfered, 100);
-		// deviceHandle.bulk_transfer(0x02, buffer, 8, &transfered, 100);
-
-		// deviceHandle.bulk_transfer(0x82, buffer, 64, &transfered, 100);
 		deviceHandle.release_interface(0);
 		delete[] buffer;
 	}
