@@ -1,5 +1,4 @@
 #include "icm_200948.h"
-#include "communication_driver.h"
 #include "hardware/i2c.h"
 #include "icm200948_regs.h"
 #include <stdint.h>
