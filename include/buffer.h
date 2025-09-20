@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define PACKET_MAX_BUFFER_SIZE 64
-#define BUFFER_COUNT		   8
+#define BUFFER_COUNT		   16
 
 typedef struct buffer_t
 {

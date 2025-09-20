@@ -235,7 +235,7 @@ bool motor_bus_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t
 			buffer_t cmdBuffer = {
 				xferred_bytes, endpointBuffer};
 
-			motor_bus_submit_usb_buffer(cmdBuffer);
+			// motor_bus_submit_usb_buffer(cmdBuffer);
 		}
 		else
 		{

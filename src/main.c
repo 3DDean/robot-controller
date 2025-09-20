@@ -2,7 +2,7 @@
 #include "hardware/dma.h"
 #include "hardware/uart.h"
 
-#include "motor_bus.h"
+#include "motor_driver.h"
 #include "pico/stdlib.h"
 #include "primary_system_interface.h"
 
@@ -18,6 +18,7 @@
 #include "usb_driver.h"
 #include <stdio.h>
 #include <string.h>
+#include "hardware/powman.h"
 
 /*
 
@@ -70,12 +71,40 @@ void read_imu_data(icm200948_t *ptr)
 	data.gyroscope = icm200948_get_gyroscope_data(ptr);
 }
 
+void init_uart()
+{
+	struct uart_peripheral_config uartConfig[2] =
+		{
+			{
+				.peripheral = 0,
+				.baudrate = BAUD_RATE,
+
+				.rxPin = 12,
+				.txPin = 13,
+			},
+			{
+				.peripheral = 1,
+				.baudrate = BAUD_RATE,
+
+				.rxPin = 8,
+				.txPin = 9,
+			}};
+
+	for (int i = 0; i < UART_INSTANCE_COUNT; i++)
+	{
+		init_usart(uartConfig[i]);
+	}
+}
+//todo initilize motor_driver add task 
 i2c_instance *instance;
 int main()
 {
 	uart_handler_init();
 	init_buffer();
-	motor_init();
+	init_uart();
+	motor_driver_init();
+	powman_timer_start();
+	// motor_init();
 	bool letState = false;
 	instance = init_i2c(0, 1e6);
 
@@ -93,8 +122,9 @@ int main()
 	while (true)
 	{
 		tud_task();
-		motor_bus_task();
+		// motor_bus_task();
 		primary_system_interface_task();
+		motor_driver_task();
 
 		icm200948_read_sensor_data(imu);
 		read_imu_data(imu);

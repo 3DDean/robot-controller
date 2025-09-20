@@ -1,7 +1,8 @@
 
 #include "primary_system_interface.h"
-#include "usb_driver.h"
+// #include "common/primary_system_interface.h"
 #include "fifo_buffer.h"
+#include "usb_driver.h"
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
 
@@ -17,6 +18,42 @@ void primary_system_interface_submit_usb_buffer(struct buffer_t buff)
 	deref_buffer(buff.data);
 }
 
+void report_missing_header(uint8_t requiredSize, uint8_t sentSize)
+{
+
+};
+
+void report_command_size_mismatch(uint8_t command, uint8_t requiredSize, uint8_t sentSize)
+{
+
+};
+
+void report_invalid_command_identifier(uint8_t command)
+{
+}
+
+typedef struct buffer_iterator
+{
+	uint8_t *itt;
+	const uint8_t *end;
+} buffer_iterator_t;
+
+#define BUFFER_ITERATOR_INIT(buffer) {buffer.data, buffer.data + buffer.size};
+
+uint8_t *buffer_iterator_read(buffer_iterator_t *iterator, uint32_t amount)
+{
+	uint8_t *itt = iterator->itt;
+	uint8_t *next = iterator->itt + amount;
+
+	if (next > iterator->end)
+		return 0;
+
+	iterator->itt = next;
+	return itt;
+}
+
+#define READ_BUFFER(iteratorPtr, type) (type *)buffer_iterator_read(iteratorPtr, sizeof(type))
+
 void primary_system_interface_task()
 {
 	while (fifo_has_data(&psiCommandBuffer))
@@ -24,6 +61,46 @@ void primary_system_interface_task()
 		struct buffer_t currentBuffer;
 		FIFO_READ(psiCommandBuffer, currentBuffer);
 
+		buffer_iterator_t itt = BUFFER_ITERATOR_INIT(currentBuffer);
+
+		command_header_t *header = READ_BUFFER(&itt, command_header_t);
+
+		if (!header)
+		{
+			report_missing_header(sizeof(command_header_t), currentBuffer.size);
+			goto buffer_deref_jmp;
+		}
+		else if (header->identifier > NUMBER_OF_COMMAND_IDENTIFIERS)
+		{
+			report_invalid_command_identifier(header->identifier);
+			goto buffer_deref_jmp;
+		}
+		else
+		{
+			uint32_t commandSize = command_table[header->identifier].commandSize;
+			if (commandSize != currentBuffer.size)
+			{
+				report_command_size_mismatch(header->identifier, command_table[header->identifier].commandSize, currentBuffer.size);
+				goto buffer_deref_jmp;
+			}
+		}
+
+		switch (header->identifier)
+		{
+		case SET_VELOCITY_COMMAND:
+			{
+				set_velocity_params_t* params = READ_BUFFER(&itt, set_velocity_params_t);
+				// UGH
+
+			}
+			break;
+
+		default:
+			// Unknown command
+			break;
+		}
+
+	buffer_deref_jmp:
 		deref_buffer(currentBuffer.data);
 	}
 }
