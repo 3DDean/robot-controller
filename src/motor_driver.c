@@ -21,6 +21,8 @@ Motor state tracks
 #include <pico/types.h>
 #include <stdint.h>
 #include <string.h>
+#include "usb_common.h"
+#include "usb_driver.h"
 
 #define MOTOR_PACKET_SYNCWORD '/'
 typedef uint8_t syncword_t;
@@ -140,7 +142,8 @@ void motor_communication_task(motor_driver_t *motor)
 	{
 		if (motor->activeCommand)
 		{
-			dma_channel_transfer_from_buffer_now(transmissionChannel, motor->activeCommand, ((motor_packet_header_t *)motor->activeCommand)->size + 4);
+			uint8_t motorSize =	((motor_packet_header_t *)motor->activeCommand)->size + 4;
+			dma_channel_transfer_from_buffer_now(transmissionChannel, motor->activeCommand, motorSize);
 		}
 		else if (fifo_has_data(&motor->commandQueue))
 		{
@@ -214,13 +217,22 @@ void motor_communication_response_callback(void *userData)
 
 						break;
 					}
+					uint8_t* buffer = driver->activeCommand;
+					*buffer = 0;
+					submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 1);
+
 				}
 				else
 				{
 					// report command error
 				}
 
-				deref_buffer(driver->activeCommand);
+			
+				// deref_buffer();
+				// submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, 
+				// 	driver->activeReceivingBuffer 
+				
+				// );
 				driver->activeCommand = 0;
 			}
 			else
@@ -264,12 +276,14 @@ void init_motor_dma_transmission_channel(motor_driver_t *driver)
 			.transferSize = DMA_SIZE_8,
 			.readAddressTransformation = dma_address_increment,
 			.writeAddressTransformation = dma_address_fixed,
-			.ringSize = 6,
+			.ringSize = 0,
 			.ringTarget = DMA_RING_READ,
 			.chainToTarget = driver->transmissionDmaChannel,
 			.treqSelect = uart_get_data_transfer_request_number(driver->uartInstance, UART_DREQ_TRANSFER),
 			.byteSwap = false,
-			.sniffEnable = false};
+			.sniffEnable = false,
+			.enabled = true,
+		};
 
 	dma_channel_config transferRegisterConfig = dma_get_register_config(dmaConfig);
 
@@ -296,7 +310,10 @@ void init_motor_dma_reception_channel(motor_driver_t *driver)
 			.chainToTarget = driver->receivingDmaChannel,
 			.treqSelect = uart_get_data_transfer_request_number(driver->uartInstance, UART_DREQ_RECEPTION),
 			.byteSwap = false,
-			.sniffEnable = false};
+			.sniffEnable = false,
+			.enabled = true,
+		
+		};
 
 	dma_channel_config transferRegisterConfig = dma_get_register_config(dmaConfig);
 
@@ -333,6 +350,7 @@ void init_motor(motor_driver_t *driver, struct uart_instance *uartInstance)
 	driver->uartInstance = uartInstance;
 	driver->transmissionDmaChannel = dma_claim_unused_channel(true);
 	driver->receivingDmaChannel = dma_claim_unused_channel(true);
+	driver->activeCommand = 0;
 
 	heart_beat heartBeat =
 		{
@@ -375,6 +393,51 @@ int set_motor_velocity(uint8_t identifier, float velocity)
 	// TODO setup
 	if (buffer)
 		return send_motor_command(identifier, buffer);
+
+	return -2;
+}
+
+
+int arm_motor_command()
+{
+	int motorResponse1 = send_motor_command(0, write_packet(ARM_MOTOR_COMMAND, 0, 0));
+	int motorResponse2 = send_motor_command(1, write_packet(ARM_MOTOR_COMMAND, 0, 0));
+
+	// TODO setup
+	if (motorResponse1 == 0 && motorResponse2 == 0)
+		return 0;
+
+	return -2;
+}
+
+int disarm_motor_command()
+{
+	// TODO setup
+	int motorResponse1 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
+	int motorResponse2 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
+	if (motorResponse1 == 0 && motorResponse2 == 0)
+		return 0;
+
+	return -2;
+}
+
+int set_motion_control_method_motor_command(uint8_t motionMethod)
+{
+
+	int motorResponse1 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
+	int motorResponse2 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
+	if (motorResponse1 == 0 && motorResponse2 == 0)
+		return 0;
+
+	return -2;
+}
+
+int set_modulation_method_motor_command(uint8_t modulationMethod)
+{
+	int motorResponse1 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
+	int motorResponse2 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
+	if (motorResponse1 == 0 && motorResponse2 == 0)
+		return 0;
 
 	return -2;
 }

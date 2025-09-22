@@ -15,7 +15,7 @@ void submit_usb_buffer(uint8_t address, uint8_t *data, uint32_t size)
 {
 	uint8_t index = tu_edpt_number(address) - 1;
 	assert(tu_edpt_dir(address) == TUSB_DIR_IN);
-	usbd_edpt_xfer(0, MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS, data, size);
+	usbd_edpt_xfer(0, address, data, size);
 	outboundEndpointBuffers[index] = data;
 }
 
@@ -157,6 +157,13 @@ bool primary_system_interface_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr
 	}
 	break;
 	case SYSTEM_RESPONSE_ENDPOINT_ADDRESS:
+	{
+		// TODO figure out how handle transfer fails
+		uint8_t index = (tu_edpt_number(MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS) - 1);
+
+		deref_buffer(outboundEndpointBuffers[index]);
+		outboundEndpointBuffers[index] = NULL;
+	}
 		break;
 	case NOTIFICATION_ENDPOINT_ADDRESS:
 		break;

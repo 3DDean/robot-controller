@@ -48,18 +48,21 @@ void dma_shared_irq3_handler()
 
 void init_dma_shared_irq_handlers()
 {
-	set_irq_handler(DMA_IRQ_0, dma_shared_irq3_handler);
+	set_irq_handler(DMA_IRQ_3, dma_shared_irq3_handler);
 }
 
 void enable_dma_interrupt_request(int channel, dma_interrupt_callback_func func, void *userData)
 {
-	assert(channel < DMA_CHANNEL_COUNT);
-
-	hw_set_bits(&dma_hw->inte1, 1u << channel);
+	assert(0 <= channel && channel < DMA_CHANNEL_COUNT);
+	dmaSharedIrqCallbacks[channel].func = func;
+	dmaSharedIrqCallbacks[channel].userData = userData;
+	hw_set_bits(&dma_hw->inte3, 1u << channel);
 }
 
 void disable_dma_interrupt_request(int channel)
 {
-	assert(channel < DMA_CHANNEL_COUNT);
-	hw_clear_bits(&dma_hw->inte1, 1u << channel);
+	assert(0 <= channel && channel < DMA_CHANNEL_COUNT);
+	dmaSharedIrqCallbacks[channel].func = 0;
+	dmaSharedIrqCallbacks[channel].userData = 0;
+	hw_clear_bits(&dma_hw->inte3, 1u << channel);
 }

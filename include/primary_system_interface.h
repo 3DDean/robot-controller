@@ -9,6 +9,12 @@ typedef uint32_t identifier_t;
 
 typedef enum command_identifier_enum
 {
+	ARM_MOTOR_COMMAND,
+	DISARM_MOTOR_COMMAND,
+	SET_MOTION_CONTROL_METHOD_COMMAND,
+	SET_MODULATION_METHOD_MOTOR,
+
+	//Possible errors, motor's not armed, control state not set to velocity control
 	SET_VELOCITY_COMMAND,
 	NUMBER_OF_COMMAND_IDENTIFIERS
 } command_identifier_t;

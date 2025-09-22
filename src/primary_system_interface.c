@@ -3,6 +3,8 @@
 // #include "common/primary_system_interface.h"
 #include "fifo_buffer.h"
 #include "usb_driver.h"
+#include "motor_driver.h"
+
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
 
@@ -13,18 +15,16 @@ struct fifo_buffer psiCommandBuffer = {
 	.stride = sizeof(struct buffer_t),
 	.data = (uint8_t *)primarySystemInterfaceCommandBacklog};
 
-void primary_system_interface_submit_usb_buffer(struct buffer_t buff)
+void primary_system_interface_submit_usb_buffer(struct buffer_t cmdBuff)
 {
-	deref_buffer(buff.data);
+	FIFO_WRITE(psiCommandBuffer, cmdBuff)
 }
 
-void report_missing_header(uint8_t requiredSize, uint8_t sentSize)
-{
+void report_missing_header(uint8_t requiredSize, uint8_t sentSize){
 
 };
 
-void report_command_size_mismatch(uint8_t command, uint8_t requiredSize, uint8_t sentSize)
-{
+void report_command_size_mismatch(uint8_t command, uint8_t requiredSize, uint8_t sentSize){
 
 };
 
@@ -84,16 +84,35 @@ void primary_system_interface_task()
 				goto buffer_deref_jmp;
 			}
 		}
-
+		int result = 0;
 		switch (header->identifier)
 		{
-		case SET_VELOCITY_COMMAND:
+		case ARM_MOTOR_COMMAND:
+			result = arm_motor_command();
+			break;
+		case DISARM_MOTOR_COMMAND:
+			result = disarm_motor_command();
+			break;
+		case SET_MOTION_CONTROL_METHOD_COMMAND:
+		{
+			uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
+			result = set_motion_control_method_motor_command(*motionControl);
+		}
+			break;
+		case SET_MODULATION_METHOD_MOTOR:
 			{
-				set_velocity_params_t* params = READ_BUFFER(&itt, set_velocity_params_t);
-				// UGH
-
+				uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
+				result = set_modulation_method_motor_command(*motionControl);
 			}
 			break;
+			// Possible errors, motor's not armed, control state not set to velocity control
+
+		case SET_VELOCITY_COMMAND: {
+			set_velocity_params_t *params = READ_BUFFER(&itt, set_velocity_params_t);
+			// UGH
+			set_motor_velocity(0, params->linearVelocity.x);
+		}
+		break;
 
 		default:
 			// Unknown command

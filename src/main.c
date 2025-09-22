@@ -19,7 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "hardware/powman.h"
-
+#include "dma.h"
 /*
 
 TODO implement watchdog
@@ -104,6 +104,8 @@ int main()
 	init_uart();
 	motor_driver_init();
 	powman_timer_start();
+	init_dma_shared_irq_handlers();
+
 	// motor_init();
 	bool letState = false;
 	instance = init_i2c(0, 1e6);

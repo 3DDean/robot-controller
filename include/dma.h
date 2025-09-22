@@ -53,6 +53,8 @@ typedef struct
 	//If channel is visible to control block hardware
 	bool sniffEnable;
 
+	bool enabled;
+
 } dma_channel_config_helper_t;
 
 
@@ -88,7 +90,7 @@ static inline dma_channel_config dma_get_register_config(const dma_channel_confi
 
 	channel_config_set_bswap(&channel, config.byteSwap);
 	channel_config_set_sniff_enable(&channel, config.sniffEnable);
-
+	channel_config_set_enable(&channel, config.enabled);
 	return channel;
 }
 

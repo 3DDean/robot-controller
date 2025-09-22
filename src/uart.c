@@ -107,9 +107,9 @@ struct uart_instance *init_usart(struct uart_peripheral_config config)
 	gpio_set_function(config.rxPin, GPIO_FUNC_UART);
 	gpio_set_function(config.txPin, GPIO_FUNC_UART);
 
-	uart_set_fifo_enabled(uartInstance, true);
+	uart_set_fifo_enabled(uartInstance, false);
 
-	uart_set_irqs_enabled(uartInstance, true, false);
+	uart_set_irqs_enabled(uartInstance, true, true);
 	// Set up our UART
 	uart_init(uartInstance, config.baudrate);
 	// Enable UART DMA
