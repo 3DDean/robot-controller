@@ -16,17 +16,18 @@ Motor state tracks
 #include "hardware/ticks.h"
 #include "hardware/timer.h"
 #include "uart.h"
+#include "usb_common.h"
+#include "usb_driver.h"
 #include <assert.h>
+
 #include <hardware/structs/interp.h>
 #include <pico/types.h>
 #include <stdint.h>
 #include <string.h>
-#include "usb_common.h"
-#include "usb_driver.h"
 
 #define MOTOR_PACKET_SYNCWORD '/'
 typedef uint8_t syncword_t;
-
+typedef uint16_t motor_checksum_t;
 #define MOTOR_COMMAND_QUEUE 4
 
 #define MOTOR_COMMAND_GROUP (2 << 5)
@@ -46,7 +47,8 @@ typedef struct motor_packet_header
 	uint8_t commandId;
 } motor_packet_header_t;
 
-uint8_t *write_packet(uint8_t commandID, void *data, uint8_t size)
+// Assumes buffer is good
+void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
 {
 	motor_packet_header_t header =
 		{
@@ -54,10 +56,6 @@ uint8_t *write_packet(uint8_t commandID, void *data, uint8_t size)
 			.size = 1 + size,
 			.commandId = commandID,
 		};
-
-	uint8_t *buffer = get_available_buffer();
-	if (!buffer)
-		return 0;
 
 	uint8_t *itr = buffer;
 
@@ -72,23 +70,13 @@ uint8_t *write_packet(uint8_t commandID, void *data, uint8_t size)
 
 	uint32_t checksum = compute_crc_checksum(buffer, sizeof(motor_packet_header_t) + size);
 	*((uint16_t *)itr) = checksum;
-
-	return buffer;
 }
 
-typedef uint16_t motor_packet_checksum_t;
+// #define RECEIVING_BUFFER_SIZE
 
-typedef struct command_packet
+uint8_t *copy_packet(uint8_t *buffer)
 {
-	uint16_t size;
-	void *data;
-} command_packet_t;
-
-typedef struct heart_beat
-{
-	uint32_t frequency;
-	uint64_t next;
-} heart_beat;
+}
 
 typedef struct motor_state
 {
@@ -98,6 +86,15 @@ typedef struct motor_state
 	float voltage;
 	int32_t odometry;
 } motor_state;
+
+typedef enum response_state
+{
+	waiting_for_response_keyword,
+	waiting_for_response_size,
+	waiting_for_response_data,
+	response_received,
+
+} response_state_t;
 
 typedef struct motor_driver
 {
@@ -110,152 +107,227 @@ typedef struct motor_driver
 	// velocity_packet_t velocity;
 	struct fifo_buffer commandQueue;
 
-	uint8_t *commandBuffer[MOTOR_COMMAND_QUEUE];
+	uint64_t timeoutTime;
 	uint8_t *activeCommand;
+	uint8_t *nextCommand;
 
-	uint8_t *activeReceivingBuffer;
-	uint8_t *lastResponseBuffer;
+	
 
+	response_state_t responseState;
+	uint8_t *responseBuffer;
+
+	uint64_t nextHeartbeatTime;
+	uint32_t heartbeatFrequency;
 	motor_state motorState;
-
-	heart_beat heartbeat;
+	uint8_t protextion[8];
 } motor_driver_t;
 
 #define MOTOR_COUNT 2
 
-struct motor_driver motorDrivers[MOTOR_COUNT] =
-	{
-		{.commandQueue = {
-			 0, 0,
-			 MOTOR_COMMAND_QUEUE,
-			 sizeof(motorDrivers[0].commandBuffer[0]),
-			 (uint8_t *)&motorDrivers[0].commandBuffer}},
-		{.commandQueue = {0, 0, MOTOR_COMMAND_QUEUE, sizeof(motorDrivers[1].commandBuffer[0]), (uint8_t *)&motorDrivers[1].commandBuffer}}};
+struct motor_driver motorDrivers[MOTOR_COUNT];
 
+uint8_t get_motor_packet_data_size(uint8_t *ptr)
+{
+	motor_packet_header_t *packetHeader = (motor_packet_header_t *)ptr;
+
+	return packetHeader->size;
+}
+
+uint8_t get_motor_packet_total_size(uint8_t *ptr)
+{
+	const uint8_t dataSize = get_motor_packet_data_size(ptr);
+
+	// Syncword + size
+	const uint8_t headerSize = 2;
+	return dataSize + headerSize + sizeof(motor_checksum_t);
+}
+
+uint8_t get_motor_packet_command_id(uint8_t *ptr)
+{
+	motor_packet_header_t *packetHeader = (motor_packet_header_t *)ptr;
+	return packetHeader->commandId;
+}
+
+uint16_t get_motor_packet_checksum(uint8_t *ptr)
+{
+	uint8_t dataSize = get_motor_packet_data_size(ptr);
+	uint8_t *crcPtr = ptr + dataSize + 2;
+	return *((uint16_t *)(crcPtr));
+}
+
+uint8_t get_motor_response_packet_command_state(uint8_t *ptr)
+{
+	uint8_t *statusPtr = sizeof(motor_packet_header_t) + ptr;
+	return *statusPtr;
+}
+
+uint8_t *get_motor_response_packet_data(uint8_t *ptr)
+{
+	return sizeof(motor_packet_header_t) + ptr + 1;
+}
+
+#pragma pack(1)
+
+typedef struct motor_state_gd32_native
+{
+	uint8_t state;
+	
+	fixed_point current;
+	fixed_point voltage;
+	int32_t odometry;
+} motor_state_gd32_native;
+
+#pragma pack()
+
+
+uint32_t packetErrorCOunt = 0;
 void motor_communication_task(motor_driver_t *motor)
 {
 	uint64_t time = powman_timer_get_ms();
 
 	int transmissionChannel = motor->transmissionDmaChannel;
 
-	if (!dma_channel_is_busy(transmissionChannel))
+	if (motor->activeCommand)
 	{
-		if (motor->activeCommand)
+		if (motor->responseState == response_received)
 		{
-			uint8_t motorSize =	((motor_packet_header_t *)motor->activeCommand)->size + 4;
-			dma_channel_transfer_from_buffer_now(transmissionChannel, motor->activeCommand, motorSize);
-		}
-		else if (fifo_has_data(&motor->commandQueue))
-		{
-			uint8_t *data;
-			FIFO_READ(motor->commandQueue, data)
+			uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer)+2;
+			uint16_t checksum = compute_crc_checksum(motor->responseBuffer, dataSize);
 
-			dma_channel_transfer_from_buffer_now(transmissionChannel, data, ((motor_packet_header_t *)data)->size + 4);
-			motor->activeCommand = data;
-		}
-
-		if (motor->heartbeat.next > time)
-		{
-			// dma_channel_transfer_from_buffer_now(transmissionChannel, motor->heartbeat.packet.data, motor->heartbeat.packet.size);
-			if (fifo_space_available(&motor->commandQueue))
+			uint16_t packetCheckSum = get_motor_packet_checksum(motor->responseBuffer);
+			// if (checksum == packetCheckSum)
 			{
-				uint8_t *packet = write_packet(GET_MOTOR_STATE_COMMAND, NULL, 0);
-				if (packet)
-					FIFO_WRITE(motor->commandQueue, packet);
-				motor->heartbeat.next = time + motor->heartbeat.frequency;
+				uint8_t commandID = get_motor_packet_command_id(motor->activeCommand);
+				if (commandID != get_motor_packet_command_id(motor->responseBuffer))
+				{
+					//Command mismatch error
+					packetErrorCOunt++;
+				}
+				else
+				{
+					uint8_t state = get_motor_response_packet_command_state(motor->responseBuffer);
+					if(state != 0)
+					{
+						//Packet failed to execute error
+						packetErrorCOunt++;
+					}
+					else
+					{
+						uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer);
+						uint8_t* dataStart = get_motor_response_packet_data(motor->responseBuffer);
+						//Parse command data
+						switch (commandID)
+						{
+						// Commands that will return extra data
+							case GET_MOTOR_STATE_COMMAND:
+							{
+								motor_state_gd32_native* nativeMotorState = (motor_state_gd32_native*)dataStart;
+								// motor->motorState = nativeMotorState->state;
+								motor->motorState.state = nativeMotorState->state;
+								motor->motorState.current = fixed_to_float(nativeMotorState->current);
+								motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
+								motor->motorState.odometry = nativeMotorState->odometry;
+							
+								break;
+							}
+							case GET_MOTOR_CONTROL_CONFIG_COMMAND:
+								break;
+							// case 
+							// get_motor_status_motor_control_command
+							// get_motor_control_state_motor_control_command
+							// get_pid_metrics_motor_control_command
+						}
+					}
+				}
+
+				// TODO parse commands
 			}
+			// else
+			// {
+			// 	// Command bad resport
+			// 	packetErrorCOunt++;
+			// }
 		}
+		// Check if we are still waiting for command response
+		else if (time < motor->timeoutTime)
+			return;
+
+		// Command failed, report it
+		uint8_t commandID = get_motor_packet_command_id(motor->activeCommand);
+		// Report failed command
+
+		deref_buffer(motor->activeCommand);
+		motor->activeCommand = 0;
+		motor->responseState = waiting_for_response_keyword;
+	}
+	else
+	{
+		if (motor->nextCommand && !dma_channel_is_busy(transmissionChannel))
+		{
+			motor->activeCommand = motor->nextCommand;
+		}
+		else
+		{
+			//No need to spam heartbeats
+			if(time < motor->nextHeartbeatTime)
+				return;
+
+			// Generate heartbeat command
+			uint8_t *buffer = get_available_buffer();
+
+			if (!buffer)
+			{
+				// Failed to allocate buffer
+				return;
+			}
+			write_packet(buffer, GET_MOTOR_STATE_COMMAND, NULL, 0);
+			motor->activeCommand = buffer;
+			motor->nextHeartbeatTime = powman_timer_get_ms() + motor->heartbeatFrequency;
+		}
+
+		uint8_t packetSize = get_motor_packet_total_size(motor->activeCommand);
+		// Start dma transfer
+		dma_channel_transfer_from_buffer_now(motor->transmissionDmaChannel, motor->activeCommand, packetSize);
+		*motor->responseBuffer = 0;
+		motor->responseState = waiting_for_response_keyword;
+		dma_channel_transfer_to_buffer_now(motor->receivingDmaChannel, motor->responseBuffer, 1);
+		motor->timeoutTime = powman_timer_get_ms() + 50;
 	}
 }
 
 void motor_communication_response_callback(void *userData)
 {
 	motor_driver_t *driver = (motor_driver_t *)userData;
-
-	if (*driver->activeReceivingBuffer != MOTOR_PACKET_SYNCWORD)
+	dma_channel_hw_t *hw = dma_channel_hw_addr(driver->receivingDmaChannel);
+	switch (driver->responseState)
 	{
-		motor_packet_header_t *packetHeader = (motor_packet_header_t *)driver->activeReceivingBuffer;
-		// We have received the header and can now set the dma copy buffer appropriately
-		packetHeader->syncword = MOTOR_PACKET_SYNCWORD;
+	case waiting_for_response_keyword: {
+		if (*(driver->responseBuffer) != MOTOR_PACKET_SYNCWORD)
+		{
+			dma_channel_transfer_to_buffer_now(driver->receivingDmaChannel, driver->responseBuffer, 1);
+			return;
+		}
 
-		dma_channel_set_trans_count(driver->receivingDmaChannel, packetHeader->size + sizeof(motor_packet_checksum_t), true);
+		driver->responseState = waiting_for_response_size;
+		hw->al1_transfer_count_trig = 1;
+		break;
 	}
-	else
-	{
-		motor_packet_header_t *packetHeader = (motor_packet_header_t *)driver->activeReceivingBuffer;
-		uint8_t crcLocation = packetHeader->size + 2;
 
-		uint32_t checksum = compute_crc_checksum((uint8_t *)packetHeader, crcLocation);
-		uint16_t receivedChecksum = *(driver->activeReceivingBuffer + crcLocation);
-		if (receivedChecksum == (uint16_t)checksum)
-		{
-			// Check if
-			if (packetHeader->commandId ==
-				((motor_packet_header_t *)driver->activeCommand)->commandId)
-			{
-				uint8_t *dataOffset = driver->activeReceivingBuffer + sizeof(motor_packet_header_t) + 1;
+	case waiting_for_response_size: {
+		uint8_t packetData = get_motor_packet_data_size(driver->responseBuffer);
 
-				// Response is correct, process the command
-				uint8_t status = *(driver->activeReceivingBuffer + sizeof(motor_packet_header_t));
-				if (status == 0)
-				{
-					switch (packetHeader->commandId)
-					{
-					case GET_MOTOR_STATE_COMMAND: {
-						motor_state state = {
-							*dataOffset,
-							fixed_to_float(*(dataOffset + 1)),
-							fixed_to_float(*(dataOffset + 5)),
-							*(dataOffset + 9)};
+		hw->al1_transfer_count_trig = packetData + sizeof(motor_checksum_t);
+		driver->responseState = waiting_for_response_data;
+		break;
+	}
+	case waiting_for_response_data: {
+		driver->responseState = response_received;
 
-						driver->motorState = state;
-						break;
-					}
-					case GET_MOTOR_CONTROL_CONFIG_COMMAND:
-						break;
-					default:
-
-						break;
-					}
-					uint8_t* buffer = driver->activeCommand;
-					*buffer = 0;
-					submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 1);
-
-				}
-				else
-				{
-					// report command error
-				}
-
-			
-				// deref_buffer();
-				// submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, 
-				// 	driver->activeReceivingBuffer 
-				
-				// );
-				driver->activeCommand = 0;
-			}
-			else
-			{
-				// Command mismatch report it
-			}
-			// deref_buffer();
-		}
-		else
-		{
-			// Report crc mismatch and resend command
-		}
-		// Acquire new bus and set rxWrite address to it
-		// Enable uart rx interrupt
-		// uint8_t *buffer = get_available_buffer();
-		*(driver->activeReceivingBuffer) = 0;
-
-		// todo
-		dma_channel_set_write_addr(driver->receivingDmaChannel, driver->activeReceivingBuffer + 1, false);
-		uart_enable_address_match(driver->uartInstance);
-
-		// Command complete
-		//
+		break;
+	}
+	case response_received:
+		// nothing should happen
+		break;
 	}
 }
 
@@ -301,7 +373,7 @@ void init_motor_dma_reception_channel(motor_driver_t *driver)
 {
 	uart_hw_t *uartHardware = uart_get_hardware(driver->uartInstance);
 
-	driver->activeReceivingBuffer = get_available_buffer();
+	driver->responseBuffer = get_available_buffer();
 	dma_channel_config_helper_t dmaConfig =
 		{
 			.transferSize = DMA_SIZE_8,
@@ -314,19 +386,19 @@ void init_motor_dma_reception_channel(motor_driver_t *driver)
 			.byteSwap = false,
 			.sniffEnable = false,
 			.enabled = true,
-		
+
 		};
 
 	dma_channel_config transferRegisterConfig = dma_get_register_config(&dmaConfig);
 
 	dma_channel_configure(driver->receivingDmaChannel,
 						  &transferRegisterConfig,
-						  driver->activeReceivingBuffer + 1,
+						  0,
 						  &uartHardware->dr,
 						  sizeof(motor_packet_header_t) - sizeof(syncword_t),
 						  false);
 
-	enable_dma_interrupt_request(driver->receivingDmaChannel, motor_communication_response_callback, driver);
+	// enable_dma_interrupt_request(driver->receivingDmaChannel, motor_communication_response_callback, driver);
 }
 
 void uart_address_match_motor_driver_callback(void *userData)
@@ -354,13 +426,13 @@ void init_motor(motor_driver_t *driver, struct uart_instance *uartInstance)
 	driver->transmissionDmaChannel = dma_claim_unused_channel(true);
 	driver->receivingDmaChannel = dma_claim_unused_channel(true);
 	driver->activeCommand = 0;
+	driver->heartbeatFrequency = 100;
+	// heart_beat heartBeat =
+	// 	{
+	// 		100,
+	// 		powman_timer_get_ms() + 100};
 
-	heart_beat heartBeat =
-		{
-			100,
-			powman_timer_get_ms() + 100};
-
-	driver->heartbeat = heartBeat;
+	// driver->heartbeat = heartBeat;
 
 	init_motor_dma_transmission_channel(driver);
 	init_motor_dma_reception_channel(driver);
@@ -380,12 +452,11 @@ void motor_driver_init()
 
 int send_motor_command(uint8_t identifier, uint8_t *buffer)
 {
-	if (fifo_space_available(&motorDrivers[identifier].commandQueue))
+	if (!motorDrivers[identifier].nextCommand)
 	{
-		FIFO_WRITE(motorDrivers[identifier].commandQueue, buffer)
+		motorDrivers[identifier].nextCommand = buffer;
 		return 0;
 	}
-
 	return -1;
 }
 
@@ -393,23 +464,23 @@ int set_motor_velocity(uint8_t identifier, float velocity)
 {
 	fixed_point velocityFixed = float_to_fixed(velocity);
 
-	uint8_t *buffer = write_packet(SET_MOTOR_MOTION_TARGET_COMMAND, &velocityFixed, sizeof(velocityFixed));
-	// TODO setup
-	if (buffer)
-		return send_motor_command(identifier, buffer);
+	// uint8_t *buffer = write_packet(SET_MOTOR_MOTION_TARGET_COMMAND, &velocityFixed, sizeof(velocityFixed));
+	// // TODO setup
+	// if (buffer)
+	// 	return send_motor_command(identifier, buffer);
 
-	return -2;
+	// return -2;
 }
-
 
 int arm_motor_command()
 {
-	int motorResponse1 = send_motor_command(0, write_packet(ARM_MOTOR_COMMAND, 0, 0));
-	int motorResponse2 = send_motor_command(1, write_packet(ARM_MOTOR_COMMAND, 0, 0));
+	// uint8_t
+	// int motorResponse1 = send_motor_command(0, write_packet(ARM_MOTOR_COMMAND, 0, 0));
+	// int motorResponse2 = send_motor_command(1, write_packet(ARM_MOTOR_COMMAND, 0, 0));
 
-	// TODO setup
-	if (motorResponse1 == 0 && motorResponse2 == 0)
-		return 0;
+	// // TODO setup
+	// if (motorResponse1 == 0 && motorResponse2 == 0)
+	// 	return 0;
 
 	return -2;
 }
@@ -417,10 +488,10 @@ int arm_motor_command()
 int disarm_motor_command()
 {
 	// TODO setup
-	int motorResponse1 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
-	int motorResponse2 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
-	if (motorResponse1 == 0 && motorResponse2 == 0)
-		return 0;
+	// int motorResponse1 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
+	// int motorResponse2 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
+	// if (motorResponse1 == 0 && motorResponse2 == 0)
+	// 	return 0;
 
 	return -2;
 }
@@ -428,20 +499,20 @@ int disarm_motor_command()
 int set_motion_control_method_motor_command(uint8_t motionMethod)
 {
 
-	int motorResponse1 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
-	int motorResponse2 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
-	if (motorResponse1 == 0 && motorResponse2 == 0)
-		return 0;
+	// int motorResponse1 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
+	// int motorResponse2 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
+	// if (motorResponse1 == 0 && motorResponse2 == 0)
+	// 	return 0;
 
-	return -2;
+	// return -2;
 }
 
 int set_modulation_method_motor_command(uint8_t modulationMethod)
 {
-	int motorResponse1 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
-	int motorResponse2 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
-	if (motorResponse1 == 0 && motorResponse2 == 0)
-		return 0;
+	// int motorResponse1 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
+	// int motorResponse2 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
+	// if (motorResponse1 == 0 && motorResponse2 == 0)
+	// 	return 0;
 
-	return -2;
+	// return -2;
 }
