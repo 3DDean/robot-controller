@@ -186,8 +186,8 @@ void motor_communication_response_callback(void *userData)
 		uint8_t crcLocation = packetHeader->size + 2;
 
 		uint32_t checksum = compute_crc_checksum((uint8_t *)packetHeader, crcLocation);
-
-		if (*(uint16_t *)(driver->activeReceivingBuffer + crcLocation) == (uint16_t)checksum)
+		uint16_t receivedChecksum = *(driver->activeReceivingBuffer + crcLocation);
+		if (receivedChecksum == (uint16_t)checksum)
 		{
 			// Check if
 			if (packetHeader->commandId ==
@@ -271,7 +271,7 @@ void init_motor_dma_transmission_channel(motor_driver_t *driver)
 {
 	uart_hw_t *uartHardware = uart_get_hardware(driver->uartInstance);
 
-	const dma_channel_config_helper_t dmaConfig =
+	dma_channel_config_helper_t dmaConfig =
 		{
 			.transferSize = DMA_SIZE_8,
 			.readAddressTransformation = dma_address_increment,
@@ -285,7 +285,9 @@ void init_motor_dma_transmission_channel(motor_driver_t *driver)
 			.enabled = true,
 		};
 
-	dma_channel_config transferRegisterConfig = dma_get_register_config(dmaConfig);
+	dma_channel_config transferRegisterConfig = dma_get_register_config(&dmaConfig);
+
+	channel_config_set_read_increment(&transferRegisterConfig, true);
 
 	dma_channel_configure(driver->transmissionDmaChannel,
 						  &transferRegisterConfig,
@@ -300,7 +302,7 @@ void init_motor_dma_reception_channel(motor_driver_t *driver)
 	uart_hw_t *uartHardware = uart_get_hardware(driver->uartInstance);
 
 	driver->activeReceivingBuffer = get_available_buffer();
-	const dma_channel_config_helper_t dmaConfig =
+	dma_channel_config_helper_t dmaConfig =
 		{
 			.transferSize = DMA_SIZE_8,
 			.readAddressTransformation = dma_address_fixed,
@@ -315,7 +317,7 @@ void init_motor_dma_reception_channel(motor_driver_t *driver)
 		
 		};
 
-	dma_channel_config transferRegisterConfig = dma_get_register_config(dmaConfig);
+	dma_channel_config transferRegisterConfig = dma_get_register_config(&dmaConfig);
 
 	dma_channel_configure(driver->receivingDmaChannel,
 						  &transferRegisterConfig,
@@ -330,6 +332,7 @@ void init_motor_dma_reception_channel(motor_driver_t *driver)
 void uart_address_match_motor_driver_callback(void *userData)
 {
 	motor_driver_t *driver = (motor_driver_t *)userData;
+	uart_disable_address_match(driver->uartInstance);
 
 	dma_channel_set_trans_count(driver->receivingDmaChannel, 1, true);
 }
@@ -363,6 +366,7 @@ void init_motor(motor_driver_t *driver, struct uart_instance *uartInstance)
 	init_motor_dma_reception_channel(driver);
 
 	uart_set_driver(uartInstance, &uartDriverMotorDriver, driver);
+	uart_enable_address_match(driver->uartInstance);
 }
 
 // TODO init

@@ -2,6 +2,7 @@
 #define DMA_INCLUDE
 #include "hardware/dma.h"
 
+
 enum dma_address_transformation
 {
 	dma_address_fixed = 0b00,
@@ -10,8 +11,8 @@ enum dma_address_transformation
 	dma_address_skip_alternative = 0b10
 };
 
-#define DMA_ADDRESS_INCREMENT_MASK 0x1
-#define DMA_ADDRESS_REVERSE_INCREMENT_MASK 0x2
+#define DMA_ADDRESS_INCREMENT_MASK 0b01
+#define DMA_ADDRESS_REVERSE_INCREMENT_MASK 0b10
 
 #define DMA_RING_READ false
 #define DMA_RING_WRITE true
@@ -30,8 +31,8 @@ typedef struct
 {
 
 	enum dma_channel_transfer_size transferSize;
-	enum dma_address_transformation readAddressTransformation;
-	enum dma_address_transformation writeAddressTransformation;
+	uint8_t readAddressTransformation;
+	uint8_t writeAddressTransformation;
 
 	// Set to zero to disable, 4 bits
 	uint ringSize;
@@ -70,29 +71,7 @@ static inline void channel_config_set_write_reverse_increment(dma_channel_config
 	c->ctrl = incr ? (c->ctrl | DMA_CH0_CTRL_TRIG_INCR_WRITE_REV_BITS) : (c->ctrl & ~DMA_CH0_CTRL_TRIG_INCR_WRITE_REV_BITS);
 }
 
-static inline dma_channel_config dma_get_register_config(const dma_channel_config_helper_t config)
-{
-	dma_channel_config channel = {0};
-	channel_config_set_transfer_data_size(&channel,	config.transferSize);
-	
-	channel_config_set_read_increment(&channel, config.readAddressTransformation & DMA_ADDRESS_INCREMENT_MASK);
-	channel_config_set_read_reverse_increment(&channel, config.readAddressTransformation & DMA_ADDRESS_REVERSE_INCREMENT_MASK);
-
-	channel_config_set_write_increment(&channel, config.writeAddressTransformation & DMA_ADDRESS_INCREMENT_MASK);
-	channel_config_set_write_reverse_increment(&channel, config.writeAddressTransformation & DMA_ADDRESS_REVERSE_INCREMENT_MASK);
-
-	channel_config_set_chain_to(&channel, config.chainToTarget);
-	channel_config_set_ring(&channel, config.ringTarget, config.ringSize);
-
-	channel_config_set_dreq(&channel, config.treqSelect);
-
-	channel_config_set_irq_quiet(&channel, config.irqQuiet);
-
-	channel_config_set_bswap(&channel, config.byteSwap);
-	channel_config_set_sniff_enable(&channel, config.sniffEnable);
-	channel_config_set_enable(&channel, config.enabled);
-	return channel;
-}
+dma_channel_config dma_get_register_config(dma_channel_config_helper_t* config);
 
 void init_dma_shared_irq_handlers();
 

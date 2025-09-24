@@ -66,3 +66,28 @@ void disable_dma_interrupt_request(int channel)
 	dmaSharedIrqCallbacks[channel].userData = 0;
 	hw_clear_bits(&dma_hw->inte3, 1u << channel);
 }
+
+dma_channel_config dma_get_register_config(dma_channel_config_helper_t* config)
+{
+	dma_channel_config channel = {0};
+	channel_config_set_transfer_data_size(&channel,	config->transferSize);
+	uint8_t dmaAddressIncrementMask = DMA_ADDRESS_INCREMENT_MASK;
+	uint8_t readIncrement = (uint8_t)config->readAddressTransformation & dmaAddressIncrementMask; 
+	channel_config_set_read_increment(&channel, readIncrement);
+	channel_config_set_read_reverse_increment(&channel, (config->readAddressTransformation & DMA_ADDRESS_REVERSE_INCREMENT_MASK) > 1);
+
+	channel_config_set_write_increment(&channel, config->writeAddressTransformation & DMA_ADDRESS_INCREMENT_MASK);
+	channel_config_set_write_reverse_increment(&channel, (config->writeAddressTransformation & DMA_ADDRESS_REVERSE_INCREMENT_MASK) >1);
+
+	channel_config_set_chain_to(&channel, config->chainToTarget);
+	channel_config_set_ring(&channel, config->ringTarget, config->ringSize);
+
+	channel_config_set_dreq(&channel, config->treqSelect);
+
+	channel_config_set_irq_quiet(&channel, config->irqQuiet);
+
+	channel_config_set_bswap(&channel, config->byteSwap);
+	channel_config_set_sniff_enable(&channel, config->sniffEnable);
+	channel_config_set_enable(&channel, config->enabled);
+	return channel;
+}
