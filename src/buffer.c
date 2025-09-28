@@ -57,3 +57,20 @@ uint8_t *get_available_buffer()
 
 	return ptr;
 }
+
+int reserve_buffers(uint8_t *buffers[], uint32_t size)
+{
+	if (size < fifo_space_available(&availableBuffers))
+	{
+		for (int i = 0; i < size; i++)
+		{
+			uint8_t *ptr = 0;
+			FIFO_READ(availableBuffers, ptr);
+			*(buffers + i) = ptr;
+			ref_buffer(ptr);
+		}
+		return 1;
+	}
+
+	return 0;
+}

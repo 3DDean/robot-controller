@@ -24,5 +24,6 @@ void deref_buffer(uint8_t *ptr);
 
 uint8_t *get_available_buffer();
 
+int reserve_buffers(uint8_t *buffers[], uint32_t size);
 
 #endif
