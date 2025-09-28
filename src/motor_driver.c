@@ -215,7 +215,7 @@ void read_buffer(motor_driver_t *const motor)
 		return;
 	}
 
-	uint8_t offset = (64 - motor->lastIndex) & 31;
+	uint8_t offset = (128 - motor->lastIndex) & 63;
 
 	for (uint32_t i = 0; i < amountRead; i++)
 	{
@@ -234,7 +234,8 @@ void read_buffer(motor_driver_t *const motor)
 			}
 			break;
 		case waiting_for_response_size: {
-			motor->readRemaining = *motor->responseHead + sizeof(motor_checksum_t);
+			motor->readRemaining = readChar + sizeof(motor_checksum_t);
+
 			if (motor->readRemaining > 60)
 			{
 				report_command_failed(motor);
@@ -252,13 +253,11 @@ void read_buffer(motor_driver_t *const motor)
 		case waiting_for_response_data: {
 			*motor->responseHead = readChar;
 
-			if (motor->readRemaining > 0)
-			{
-				assert(motor->readRemaining < 64);
-				motor->readRemaining--;
-				motor->responseHead++;
-			}
-			else
+			assert(motor->readRemaining < 64);
+			motor->readRemaining--;
+			motor->responseHead++;
+
+			if (motor->readRemaining == 0)
 			{
 				motor->responseState = response_received;
 			}
