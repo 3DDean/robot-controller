@@ -110,7 +110,12 @@ void primary_system_interface_task()
 		case SET_VELOCITY_COMMAND: {
 			set_velocity_params_t *params = READ_BUFFER(&itt, set_velocity_params_t);
 			// UGH
-			set_motor_velocity(0, params->linearVelocity.x);
+			// params->linearVelocity.x,
+			// params->rotationalVelocity.z
+
+			float velocities[MOTOR_COUNT] = {0,0};
+			
+			set_motor_velocities(velocities);
 		}
 		break;
 

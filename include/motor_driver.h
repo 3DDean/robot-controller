@@ -1,14 +1,29 @@
+#ifndef MOTOR_DRIVER_INCLUDE
+#define MOTOR_DRIVER_INCLUDE
 
 #include <stdint.h>
 typedef uint8_t motor_identifier;
-void set_motor_velocity(uint8_t identifier, float velocity);
 
 int arm_motor_command();
 int disarm_motor_command();
 
 int set_motion_control_method_motor_command(uint8_t motionMethod);
-
 int set_modulation_method_motor_command(uint8_t modulationMethod);
+
+// Make sure motors are in veloicty mode
+int set_motor_velocities(float *velocity);
 
 void motor_driver_init();
 void motor_driver_task();
+
+#define MOTOR_COUNT 2
+
+enum command_result
+{
+	command_ok,
+	command_failed_buffer_allocation_failed,
+	command_failed_command_already_buffered,
+	command_failed_command_already_queued,
+};
+
+#endif

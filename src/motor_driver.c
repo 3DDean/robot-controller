@@ -5,6 +5,7 @@ Motor state tracks
 
 */
 
+#include "motor_driver.h"
 #include "buffer.h"
 #include "common/fixed_point.h"
 #include "common/tusb_common.h"
@@ -19,7 +20,6 @@ Motor state tracks
 #include "usb_common.h"
 #include "usb_driver.h"
 #include <assert.h>
-
 #include <hardware/structs/interp.h>
 #include <pico/types.h>
 #include <stdint.h>
@@ -74,10 +74,6 @@ void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
 
 // #define RECEIVING_BUFFER_SIZE
 
-uint8_t *copy_packet(uint8_t *buffer)
-{
-}
-
 typedef struct motor_state
 {
 	uint8_t state;
@@ -125,6 +121,7 @@ typedef struct motor_driver
 	uint8_t readRemaining;
 	uint8_t lastIndex;
 	uint8_t *receivingBuffer;
+
 	// uint8_t receivingBuffer[94];
 
 } motor_driver_t;
@@ -134,8 +131,6 @@ void read_receiving(motor_driver_t *motor, uint8_t *dest, uint32_t offset)
 	// assert(offset < 32);
 	*dest = motor->receivingBuffer[offset];
 }
-
-#define MOTOR_COUNT 1
 
 struct motor_driver motorDrivers[MOTOR_COUNT];
 
@@ -177,6 +172,12 @@ uint8_t get_motor_response_packet_command_state(uint8_t *ptr)
 uint8_t *get_motor_response_packet_data(uint8_t *ptr)
 {
 	return sizeof(motor_packet_header_t) + ptr + 1;
+}
+
+void copy_packet(uint8_t *src, uint8_t *dst)
+{
+	uint8_t size = get_motor_packet_total_size(src);
+	memcpy(dst, src, size);
 }
 
 #pragma pack(1)
@@ -531,62 +532,78 @@ int send_motor_command(uint8_t identifier, uint8_t *buffer)
 		motorDrivers[identifier].nextCommand = buffer;
 		return 0;
 	}
-	return -1;
+	return command_failed_command_already_queued;
 }
 
-int set_motor_velocity(uint8_t identifier, float velocity)
+int set_motor_velocities(float *velocity)
 {
-	fixed_point velocityFixed = float_to_fixed(velocity);
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		if (motorDrivers[i].nextCommand)
+			return command_failed_command_already_queued;
+	}
 
-	// uint8_t *buffer = write_packet(SET_MOTOR_MOTION_TARGET_COMMAND, &velocityFixed, sizeof(velocityFixed));
-	// // TODO setup
-	// if (buffer)
-	// 	return send_motor_command(identifier, buffer);
+	uint8_t *motorBuffer[MOTOR_COUNT] = {0, 0};
 
-	// return -2;
+	if (!reserve_buffers(motorBuffer, MOTOR_COUNT))
+		return command_failed_buffer_allocation_failed;
+
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		fixed_point velocityFixed = float_to_fixed(velocity[i]);
+
+		write_packet(motorBuffer[i], SET_MOTOR_MOTION_TARGET_COMMAND, &velocityFixed, sizeof(velocityFixed));
+	}
+
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		motorDrivers[i].nextCommand = motorBuffer[i];
+	}
+	return command_ok;
+}
+
+int send_to_all(uint8_t commandID, void *data, uint8_t size)
+{
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		if (motorDrivers[i].nextCommand)
+			return command_failed_command_already_queued;
+	}
+
+	uint8_t *motorBuffer[MOTOR_COUNT] = {0, 0};
+
+	if (!reserve_buffers(motorBuffer, MOTOR_COUNT))
+		return command_failed_buffer_allocation_failed;
+
+	write_packet(motorBuffer[0], ARM_MOTOR_COMMAND, 0, 0);
+	for (int i = 1; i < MOTOR_COUNT; i++)
+	{
+		copy_packet(motorBuffer[0], motorBuffer[i]);
+	}
+
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		motorDrivers[i].nextCommand = motorBuffer[i];
+	}
+	return command_ok;
 }
 
 int arm_motor_command()
 {
-	// uint8_t
-	// int motorResponse1 = send_motor_command(0, write_packet(ARM_MOTOR_COMMAND, 0, 0));
-	// int motorResponse2 = send_motor_command(1, write_packet(ARM_MOTOR_COMMAND, 0, 0));
-
-	// // TODO setup
-	// if (motorResponse1 == 0 && motorResponse2 == 0)
-	// 	return 0;
-
-	return -2;
+	return send_to_all(ARM_MOTOR_COMMAND, 0, 0);
 }
 
 int disarm_motor_command()
 {
-	// TODO setup
-	// int motorResponse1 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
-	// int motorResponse2 = send_motor_command(0, write_packet(DISARM_MOTOR_COMMAND, 0, 0));
-	// if (motorResponse1 == 0 && motorResponse2 == 0)
-	// 	return 0;
-
-	return -2;
+	return send_to_all(DISARM_MOTOR_COMMAND, 0, 0);
 }
 
 int set_motion_control_method_motor_command(uint8_t motionMethod)
 {
-
-	// int motorResponse1 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
-	// int motorResponse2 = send_motor_command(0, write_packet(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod)));
-	// if (motorResponse1 == 0 && motorResponse2 == 0)
-	// 	return 0;
-
-	// return -2;
+	return send_to_all(SET_MOTION_METHOD_MOTOR_COMMAND, &motionMethod, sizeof(motionMethod));
 }
 
 int set_modulation_method_motor_command(uint8_t modulationMethod)
 {
-	// int motorResponse1 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
-	// int motorResponse2 = send_motor_command(0, write_packet(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod)));
-	// if (motorResponse1 == 0 && motorResponse2 == 0)
-	// 	return 0;
-
-	// return -2;
+	return send_to_all(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod));
 }
