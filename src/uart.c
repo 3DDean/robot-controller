@@ -124,6 +124,7 @@ struct uart_instance *init_usart(struct uart_peripheral_config config)
 
 	uart_get_hw(uartInstance)->ifls &= ~UART_UARTIFLS_RXIFLSEL_BITS;
 
+	instance->driver = &uartDriverDefault;
 	return instance;
 }
 
