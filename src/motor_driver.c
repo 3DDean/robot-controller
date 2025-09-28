@@ -288,10 +288,11 @@ void motor_communication_task(motor_driver_t *motor)
 		if (motor->responseState == response_received)
 		{
 			uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer) + 2;
+			*motor->responseBuffer = 0;
 			uint16_t checksum = compute_crc_checksum(motor->responseBuffer, dataSize);
 
 			uint16_t packetCheckSum = get_motor_packet_checksum(motor->responseBuffer);
-			// if (checksum == packetCheckSum)
+			if (checksum == packetCheckSum)
 			{
 				uint8_t commandID = get_motor_packet_command_id(motor->activeCommand);
 				if (commandID != get_motor_packet_command_id(motor->responseBuffer))
