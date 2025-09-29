@@ -159,7 +159,7 @@ bool primary_system_interface_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr
 	case SYSTEM_RESPONSE_ENDPOINT_ADDRESS:
 	{
 		// TODO figure out how handle transfer fails
-		uint8_t index = (tu_edpt_number(MOTOR_BUS_RESPONSE_ENDPOINT_ADDRESS) - 1);
+		uint8_t index = (tu_edpt_number(ep_addr) - 1);
 
 		deref_buffer(outboundEndpointBuffers[index]);
 		outboundEndpointBuffers[index] = NULL;
