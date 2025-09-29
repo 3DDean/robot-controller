@@ -709,7 +709,7 @@ int send_to_all(uint8_t commandID, void *data, uint8_t size)
 	if (!reserve_buffers(motorBuffer, MOTOR_COUNT))
 		return command_failed_buffer_allocation_failed;
 
-	write_packet(motorBuffer[0], ARM_MOTOR_COMMAND, 0, 0);
+	write_packet(motorBuffer[0], commandID, data, size);
 	for (int i = 1; i < MOTOR_COUNT; i++)
 	{
 		copy_packet(motorBuffer[0], motorBuffer[i]);
