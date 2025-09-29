@@ -4,6 +4,7 @@
 
 #include "libusb.hpp"
 #include <libusb-1.0/libusb.h>
+#include <robot_hardware.hpp>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -73,25 +74,30 @@ int main(void)
 
 	if (deviceHandle.is_good())
 	{
-		unsigned char *buffer = new unsigned char[64];
+		motor_hardware motorHardware(std::move(deviceHandle));
 
-		for (size_t i = 0; i < 64; i++)
+		if (int result = motorHardware.set_motion_control_method(velocity_motor_control_motion_control_method); result != 0)
 		{
-			buffer[i] = i;
+			std::cout << "Failed to set motion control method " << result << "\n";
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		if (int result = motorHardware.arm_motor() != 0; result != 0)
+		{
+			std::cout << "Failed to arm motor " << result << "\n";
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		if (int result = motorHardware.set_velocity(60, 0) != 0; result != 0)
+		{
+			std::cout << "Failed to set velocity " << result << "\n";
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(10000));
+
+		if (int result = motorHardware.disarm_motor() != 0; result != 0)
+		{
+			std::cout << "Failed to disarm motor " << result << "\n";
 		}
 
-		deviceHandle.reset();
-		deviceHandle.set_auto_detach_kernel_driver(1);
-
-		// Calling device configuration breaks things
-		//  deviceHandle.set_configuration(0);
-		deviceHandle.claim_interface(0);
-
-		usb_transfer transfer(0);
-		int transfered = 0;
-
-		uint8_t requestType = LIBUSB_ENDPOINT_OUT | LIBUSB_ENDPOINT_TRANSFER_TYPE_CONTROL | LIBUSB_REQUEST_TYPE_CLASS;
-
+		/* Odometry processing
 		const size_t count = 16;
 
 		imu idomBuffer[count];
@@ -106,9 +112,7 @@ int main(void)
 
 			std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		}
-
-		deviceHandle.release_interface(0);
-		delete[] buffer;
+		*/
 	}
 	else
 		std::cout << "Failed to find compatable device\n";

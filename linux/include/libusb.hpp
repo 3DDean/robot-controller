@@ -153,6 +153,7 @@ struct usb_device_handle
 		return hasError;
 	}
 
+	//Synchronous api
 	void bulk_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
 	{
 
@@ -163,6 +164,7 @@ struct usb_device_handle
 			report_error(result, "Failed to send bulk transfer");
 	}
 
+	//Synchronous
 	void control_transfer(uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, unsigned char *data, uint16_t wLength, unsigned int timeout)
 	{
 		int result = libusb_control_transfer(handle, bmRequestType, bRequest, wValue, wIndex, data, wLength, timeout);
@@ -172,6 +174,7 @@ struct usb_device_handle
 			report_error(result, "Failed to send control transfer");
 	}
 
+	//Synchronous
 	void interrupt_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
 	{
 		int result = libusb_interrupt_transfer(handle, endpoint, data, length, actual_length, timeout);
