@@ -56,6 +56,9 @@ uint8_t *buffer_iterator_read(buffer_iterator_t *iterator, uint32_t amount)
 
 #define READ_BUFFER(iteratorPtr, type) (type *)buffer_iterator_read(iteratorPtr, sizeof(type))
 
+float wheelSeparation = 0.525;
+float wheelCircumference = 0.515;
+
 void primary_system_interface_task()
 {
 	while (fifo_has_data(&psiCommandBuffer))
@@ -114,13 +117,20 @@ void primary_system_interface_task()
 
 		case SET_VELOCITY_COMMAND: {
 			set_velocity_params_t *params = READ_BUFFER(&itt, set_velocity_params_t);
-			// UGH
-			// params->linearVelocity.x,
-			// params->rotationalVelocity.z
 
-			float velocities[MOTOR_COUNT] = {0,0};
+			float linearVelocity = params->linearVelocity.x;
+			float rotationalVelocity = params->rotationalVelocity.z;
+			//Originally modified from
+			//https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
+			float rotationalAdjustment = rotationalVelocity * wheelSeparation / 2;
+
+			float velocities[MOTOR_COUNT] = 
+			{
+				(linearVelocity - rotationalAdjustment) / wheelCircumference,
+				(linearVelocity + rotationalAdjustment) / wheelCircumference
+			};
 			
-			set_motor_velocities(velocities);
+			result = set_motor_velocities(velocities);
 		}
 		break;
 
