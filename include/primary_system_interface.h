@@ -9,7 +9,7 @@ typedef uint32_t identifier_t;
 
 typedef enum command_identifier_enum
 {
-	ARM_MOTOR_COMMAND,
+	ARM_MOTOR_COMMAND = 0,
 	DISARM_MOTOR_COMMAND,
 	SET_MOTION_CONTROL_METHOD_COMMAND,
 	SET_MODULATION_METHOD_MOTOR,
@@ -52,6 +52,10 @@ typedef struct command_table_entry
 
 static command_table_entry_t command_table[] =
 	{
+		{ARM_MOTOR_COMMAND, sizeof(command_header_t)},
+		{DISARM_MOTOR_COMMAND, sizeof(command_header_t)},
+		COMMAND_TABLE_ENTRY(SET_MOTION_CONTROL_METHOD_COMMAND, uint8_t),
+		COMMAND_TABLE_ENTRY(SET_MODULATION_METHOD_MOTOR, uint8_t),
 		COMMAND_TABLE_ENTRY(SET_VELOCITY_COMMAND, set_velocity_params_t)
 };
 
