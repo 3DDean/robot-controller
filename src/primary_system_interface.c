@@ -1,9 +1,11 @@
 
 #include "primary_system_interface.h"
 // #include "common/primary_system_interface.h"
+#include "buffer.h"
 #include "fifo_buffer.h"
 #include "usb_driver.h"
 #include "motor_driver.h"
+#include "usb_common.h"
 
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
@@ -64,14 +66,17 @@ void primary_system_interface_task()
 		buffer_iterator_t itt = BUFFER_ITERATOR_INIT(currentBuffer);
 
 		command_header_t *header = READ_BUFFER(&itt, command_header_t);
+		int result = 0;
 
 		if (!header)
 		{
 			report_missing_header(sizeof(command_header_t), currentBuffer.size);
+			result = command_failed_missing_header;
 			goto buffer_deref_jmp;
 		}
 		else if (header->identifier > NUMBER_OF_COMMAND_IDENTIFIERS)
 		{
+			result = command_failed_invalid_identifier;
 			report_invalid_command_identifier(header->identifier);
 			goto buffer_deref_jmp;
 		}
@@ -84,7 +89,7 @@ void primary_system_interface_task()
 				goto buffer_deref_jmp;
 			}
 		}
-		int result = 0;
+
 		switch (header->identifier)
 		{
 		case ARM_MOTOR_COMMAND:
@@ -125,6 +130,15 @@ void primary_system_interface_task()
 		}
 
 	buffer_deref_jmp:
-		deref_buffer(currentBuffer.data);
+		if (result == command_ok)
+		{
+			// Deref buffer because we need to wait for the response from the motors
+			deref_buffer(currentBuffer.data);
+		}
+		else
+		{
+			*currentBuffer.data = result;
+			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, currentBuffer.data, sizeof(int));
+		}
 	}
 }
