@@ -40,12 +40,7 @@ typedef uint16_t motor_checksum_t;
 #define SET_MOTION_METHOD_MOTOR_COMMAND		(MOTOR_COMMAND_GROUP | 5)
 #define SET_MOTOR_MOTION_TARGET_COMMAND		(MOTOR_COMMAND_GROUP | 6)
 
-typedef struct motor_packet_header
-{
-	syncword_t syncword;
-	uint8_t size;
-	uint8_t commandId;
-} motor_packet_header_t;
+#define MOTOR_ARM_STATE_MASK 0x1
 
 /**
  * @brief Enum for motor motion control method
@@ -58,33 +53,33 @@ typedef enum
 	velocity_motor_control_motion_control_method,
 } motor_control_motion_control_method_enum;
 
-// Assumes buffer is good
-void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
+/**
+ * @brief Internal enum for tracking response state
+ *
+ */
+typedef enum response_state
 {
-	motor_packet_header_t header =
-		{
-			.syncword = MOTOR_PACKET_SYNCWORD,
-			.size = 1 + size,
-			.commandId = commandID,
-		};
+	waiting_for_response_keyword,
+	waiting_for_response_size,
+	waiting_for_response_data,
+	response_received,
+} response_state_t;
 
-	uint8_t *itr = buffer;
+/**
+ * @brief Helper for tracking
+ *
+ */
+typedef struct motor_packet_header
+{
+	syncword_t syncword;
+	uint8_t size;
+	uint8_t commandId;
+} motor_packet_header_t;
 
-	*((motor_packet_header_t *)itr) = header;
-	itr += sizeof(motor_packet_header_t);
-
-	if (size)
-	{
-		memcpy(itr, data, size);
-		itr += size;
-	}
-
-	uint32_t checksum = compute_crc_checksum(buffer, sizeof(motor_packet_header_t) + size);
-	*((uint16_t *)itr) = checksum;
-}
-
-// #define RECEIVING_BUFFER_SIZE
-
+/**
+ * @brief Type corrected
+ *
+ */
 typedef struct motor_state
 {
 	uint8_t state;
@@ -94,19 +89,24 @@ typedef struct motor_state
 	int32_t odometry;
 } motor_state;
 
-typedef enum response_state
+#pragma pack(1)
+/**
+ * @brief Motor driver native type
+ *
+ */
+typedef struct motor_state_gd32_native
 {
-	waiting_for_response_keyword,
-	waiting_for_response_size,
-	waiting_for_response_data,
-	response_received,
-} response_state_t;
+	uint8_t state;
 
-uint8_t motorReceivingBuffer[2][64] __attribute__((aligned(64)));
+	fixed_point current;
+	fixed_point voltage;
+	int32_t odometry;
+} motor_state_gd32_native;
+
+#pragma pack()
 
 typedef struct motor_driver
 {
-	// struct uart_instance *uart_inst_t;
 	struct uart_instance *uartInstance;
 
 	int transmissionDmaChannel;
@@ -141,13 +141,18 @@ typedef struct motor_driver
 
 } motor_driver_t;
 
+uint8_t motorReceivingBuffer[MOTOR_COUNT][64] __attribute__((aligned(64)));
+
+struct motor_driver motorDrivers[MOTOR_COUNT];
+
+uint32_t loopCount;
+uint32_t packetErrorCOunt = 0;
+
 void read_receiving(motor_driver_t *motor, uint8_t *dest, uint32_t offset)
 {
 	// assert(offset < 32);
 	*dest = motor->receivingBuffer[offset];
 }
-
-struct motor_driver motorDrivers[MOTOR_COUNT];
 
 uint8_t get_motor_packet_data_size(uint8_t *ptr)
 {
@@ -189,24 +194,36 @@ uint8_t *get_motor_response_packet_data(uint8_t *ptr)
 	return sizeof(motor_packet_header_t) + ptr + 1;
 }
 
+// Assumes buffer is good
+void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
+{
+	motor_packet_header_t header =
+		{
+			.syncword = MOTOR_PACKET_SYNCWORD,
+			.size = 1 + size,
+			.commandId = commandID,
+		};
+
+	uint8_t *itr = buffer;
+
+	*((motor_packet_header_t *)itr) = header;
+	itr += sizeof(motor_packet_header_t);
+
+	if (size)
+	{
+		memcpy(itr, data, size);
+		itr += size;
+	}
+
+	uint32_t checksum = compute_crc_checksum(buffer, sizeof(motor_packet_header_t) + size);
+	*((uint16_t *)itr) = checksum;
+}
+
 void copy_packet(uint8_t *src, uint8_t *dst)
 {
 	uint8_t size = get_motor_packet_total_size(src);
 	memcpy(dst, src, size);
 }
-
-#pragma pack(1)
-
-typedef struct motor_state_gd32_native
-{
-	uint8_t state;
-
-	fixed_point current;
-	fixed_point voltage;
-	int32_t odometry;
-} motor_state_gd32_native;
-
-#pragma pack()
 
 void report_command_failed(motor_driver_t *const motor)
 {
@@ -263,7 +280,6 @@ void read_buffer(motor_driver_t *const motor)
 
 			motor->responseState = waiting_for_response_data;
 			motor->responseHead++;
-			// motor->responseBuffer[motor->lastIndex & motor->lastIndex]
 		}
 		break;
 		case waiting_for_response_data: {
@@ -288,8 +304,11 @@ void read_buffer(motor_driver_t *const motor)
 	motor->lastIndex = index;
 }
 
-uint32_t loopCount;
-uint32_t packetErrorCOunt = 0;
+/**
+ * @brief Preform motor communication tasks
+ *
+ * @param motor
+ */
 void motor_communication_task(motor_driver_t *motor)
 {
 	uint64_t time = powman_timer_get_ms();
