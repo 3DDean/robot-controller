@@ -47,6 +47,17 @@ typedef struct motor_packet_header
 	uint8_t commandId;
 } motor_packet_header_t;
 
+/**
+ * @brief Enum for motor motion control method
+ *
+ */
+typedef enum
+{
+	torque_motor_control_motion_control_method = 0,
+	angle_motor_control_motion_control_method,
+	velocity_motor_control_motion_control_method,
+} motor_control_motion_control_method_enum;
+
 // Assumes buffer is good
 void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
 {
@@ -122,6 +133,10 @@ typedef struct motor_driver
 	uint8_t lastIndex;
 	uint8_t *receivingBuffer;
 
+	// Torque = 0, Angle = 1, Velocity = 2
+	uint8_t motorMotionMethod;
+	// This doesn't matter too much, but if I properly implement foc control in the firmware, then it might be usefull
+	uint8_t motorModulationMethod;
 	// uint8_t receivingBuffer[94];
 
 } motor_driver_t;
@@ -328,11 +343,20 @@ void motor_communication_task(motor_driver_t *motor)
 							break;
 						}
 						case GET_MOTOR_CONTROL_CONFIG_COMMAND:
+							motor->motorModulationMethod = *dataStart;
+							motor->motorMotionMethod = *(dataStart + 1);
 							break;
 							// case
 							// get_motor_status_motor_control_command
 							// get_motor_control_state_motor_control_command
 							// get_pid_metrics_motor_control_command
+						case SET_MODULATION_METHOD_MOTOR_COMMAND:
+							// Update
+							motor->motorModulationMethod = *get_motor_response_packet_data(motor->activeCommand);
+							break;
+						case SET_MOTION_METHOD_MOTOR_COMMAND:
+							motor->motorMotionMethod = *get_motor_response_packet_data(motor->activeCommand);
+							break;
 						}
 					}
 				}
@@ -362,6 +386,7 @@ void motor_communication_task(motor_driver_t *motor)
 		if (motor->nextCommand && !dma_channel_is_busy(transmissionChannel))
 		{
 			motor->activeCommand = motor->nextCommand;
+			motor->nextCommand = 0;
 		}
 		else
 		{
@@ -537,6 +562,12 @@ int send_motor_command(uint8_t identifier, uint8_t *buffer)
 
 int set_motor_velocities(float *velocity)
 {
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		if (motorDrivers[i].motorMotionMethod != velocity_motor_control_motion_control_method)
+			return command_failed_incorrect_motion_mode;
+	}
+
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
 		if (motorDrivers[i].nextCommand)

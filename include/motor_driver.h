@@ -24,6 +24,7 @@ enum command_result
 	command_failed_buffer_allocation_failed,
 	command_failed_command_already_buffered,
 	command_failed_command_already_queued,
+	command_failed_incorrect_motion_mode,
 
 	command_failed_missing_header,
 	command_failed_invalid_identifier,
