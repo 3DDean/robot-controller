@@ -138,7 +138,6 @@ typedef struct motor_driver
 	// This doesn't matter too much, but if I properly implement foc control in the firmware, then it might be usefull
 	uint8_t motorModulationMethod;
 	// uint8_t receivingBuffer[94];
-
 } motor_driver_t;
 
 uint8_t motorReceivingBuffer[MOTOR_COUNT][64] __attribute__((aligned(64)));
@@ -192,6 +191,19 @@ uint8_t get_motor_response_packet_command_state(uint8_t *ptr)
 uint8_t *get_motor_response_packet_data(uint8_t *ptr)
 {
 	return sizeof(motor_packet_header_t) + ptr + 1;
+}
+
+/**
+ * @brief Clear motor active command
+ *
+ * @param motor
+ * @return uint8_t*
+ */
+uint8_t *motor_clear_active_command(motor_driver_t *motor)
+{
+	uint8_t *buffer = motor->activeCommand;
+	motor->activeCommand = 0;
+	return buffer;
 }
 
 // Assumes buffer is good
@@ -305,6 +317,125 @@ void read_buffer(motor_driver_t *const motor)
 }
 
 /**
+ * @brief Check for data corruption in received packet
+ *
+ * @param motor
+ * @return int
+ */
+int motor_response_data_corruption_check(motor_driver_t *const motor)
+{
+	*motor->responseBuffer = 0;
+	const uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer) + 2;
+
+	const uint16_t calculatedChecksum = compute_crc_checksum(motor->responseBuffer, dataSize);
+	const uint16_t packetCheckSum = get_motor_packet_checksum(motor->responseBuffer);
+
+	if (calculatedChecksum != packetCheckSum)
+	{
+		// command_failed_data_corruption
+		uint8_t *buffer = motor_clear_active_command(motor);
+		*buffer = (uint8_t)command_failed_data_corruption;
+
+		// submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 1);
+		return 0;
+	}
+	return 1;
+}
+
+/**
+ * @brief Make sure the packet we are parsing is actually from the command we issue
+ *
+ * @param motor
+ * @return int
+ */
+int motor_response_correct_matching_id_check(motor_driver_t *const motor)
+{
+	const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand);
+	const uint8_t receivedCommandID = get_motor_packet_command_id(motor->responseBuffer);
+
+	if (sentCommandID != receivedCommandID)
+	{
+		uint8_t *buffer = motor_clear_active_command(motor);
+
+		*buffer = (uint8_t)command_failed_command_id_mismatch;
+		*(buffer + 1) = sentCommandID;
+		*(buffer + 2) = receivedCommandID;
+		// Packet failed to execute error
+
+		submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 3);
+
+		packetErrorCOunt++;
+		return 0;
+	}
+	return 1;
+}
+
+/**
+ * @brief Check if response status is good
+ *
+ * @param motor
+ * @return int
+ */
+int motor_response_execution_state_check(motor_driver_t *const motor)
+{
+	const uint8_t state = get_motor_response_packet_command_state(motor->responseBuffer);
+	if (state != 0)
+	{
+		uint8_t *buffer = motor_clear_active_command(motor);
+		*buffer = (uint8_t)command_failed_execution_state_not_ok;
+		*(buffer + 1) = state;
+		// Packet failed to execute error
+
+		submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 2);
+		packetErrorCOunt++;
+		return 0;
+	}
+	return 1;
+}
+
+/**
+ * @brief Process a the response packet
+ *
+ * @param motor
+ * @param commandID
+ */
+void motor_response_process_command(motor_driver_t *const motor)
+{
+	uint8_t commandID = get_motor_packet_command_id(motor->activeCommand);
+
+	uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer);
+	uint8_t *dataStart = get_motor_response_packet_data(motor->responseBuffer);
+	// Parse command data
+	switch (commandID)
+	{
+		// Commands that will return extra data
+	case GET_MOTOR_STATE_COMMAND: {
+		motor_state_gd32_native *nativeMotorState = (motor_state_gd32_native *)dataStart;
+		// motor->motorState = nativeMotorState->state;
+		motor->motorState.state = nativeMotorState->state;
+		motor->motorState.current = fixed_to_float(nativeMotorState->current);
+		motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
+		motor->motorState.odometry = nativeMotorState->odometry;
+
+		break;
+	}
+	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
+		motor->motorModulationMethod = *dataStart;
+		motor->motorMotionMethod = *(dataStart + 1);
+		break;
+		// case
+		// get_pid_metrics_motor_control_command
+	case SET_MODULATION_METHOD_MOTOR_COMMAND:
+		// Update
+		motor->motorModulationMethod = *get_motor_response_packet_data(motor->activeCommand);
+		break;
+	case SET_MOTION_METHOD_MOTOR_COMMAND:
+		motor->motorMotionMethod = *get_motor_response_packet_data(motor->activeCommand);
+		break;
+	}
+}
+
+/**
  * @brief Preform motor communication tasks
  *
  * @param motor
@@ -322,75 +453,28 @@ void motor_communication_task(motor_driver_t *motor)
 
 		if (motor->responseState == response_received)
 		{
-			uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer) + 2;
 			*motor->responseBuffer = 0;
-			uint16_t checksum = compute_crc_checksum(motor->responseBuffer, dataSize);
 
-			uint16_t packetCheckSum = get_motor_packet_checksum(motor->responseBuffer);
-			if (checksum == packetCheckSum)
-			{
-				uint8_t commandID = get_motor_packet_command_id(motor->activeCommand);
-				if (commandID != get_motor_packet_command_id(motor->responseBuffer))
-				{
-					// Command mismatch error
-					packetErrorCOunt++;
-				}
-				else
-				{
-					uint8_t state = get_motor_response_packet_command_state(motor->responseBuffer);
-					if (state != 0)
-					{
-						// Packet failed to execute error
-						packetErrorCOunt++;
-					}
-					else
-					{
-						uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer);
-						uint8_t *dataStart = get_motor_response_packet_data(motor->responseBuffer);
-						// Parse command data
-						switch (commandID)
-						{
-							// Commands that will return extra data
-						case GET_MOTOR_STATE_COMMAND: {
-							motor_state_gd32_native *nativeMotorState = (motor_state_gd32_native *)dataStart;
-							// motor->motorState = nativeMotorState->state;
-							motor->motorState.state = nativeMotorState->state;
-							motor->motorState.current = fixed_to_float(nativeMotorState->current);
-							motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
-							motor->motorState.odometry = nativeMotorState->odometry;
+			if (motor_response_data_corruption_check(motor) == 0)
+				return;
 
-							break;
-						}
-						case GET_MOTOR_CONTROL_CONFIG_COMMAND:
-							motor->motorModulationMethod = *dataStart;
-							motor->motorMotionMethod = *(dataStart + 1);
-							break;
-							// case
-							// get_motor_status_motor_control_command
-							// get_motor_control_state_motor_control_command
-							// get_pid_metrics_motor_control_command
-						case SET_MODULATION_METHOD_MOTOR_COMMAND:
-							// Update
-							motor->motorModulationMethod = *get_motor_response_packet_data(motor->activeCommand);
-							break;
-						case SET_MOTION_METHOD_MOTOR_COMMAND:
-							motor->motorMotionMethod = *get_motor_response_packet_data(motor->activeCommand);
-							break;
-						}
-					}
-				}
+			if (motor_response_correct_matching_id_check(motor) == 0)
+				return;
 
-				// TODO parse commands
-			}
-			// else
-			// {
-			// 	// Command bad resport
-			// 	packetErrorCOunt++;
-			// }
+			if (motor_response_execution_state_check(motor) == 0)
+				return;
+
+			motor_response_process_command(motor);
 		}
 		// Check if we are still waiting for command response
 		else if (time < motor->timeoutTime)
 			return;
+		else
+		{
+
+			// command_failed_timeout
+			// Timeout has occurred
+		}
 
 		// Command failed, report it
 		uint8_t commandID = get_motor_packet_command_id(motor->activeCommand);
