@@ -82,7 +82,7 @@ typedef struct motor_packet_header
  */
 typedef struct motor_state
 {
-	uint8_t isArmed :1;
+	uint8_t isArmed : 1;
 	uint8_t disarmReason : 7;
 
 	float current;
@@ -97,7 +97,7 @@ typedef struct motor_state
  */
 typedef struct motor_state_gd32_native
 {
-	uint8_t isArmed :1;
+	uint8_t isArmed : 1;
 	uint8_t disarmReason : 7;
 
 	fixed_point current;
@@ -117,10 +117,14 @@ typedef struct motor_driver
 	// velocity_packet_t velocity;
 	struct fifo_buffer commandQueue;
 
+	uint8_t maxRetryCount;
+	uint8_t sendAttempts;
 	uint64_t timeoutTime;
 	uint8_t *activeCommand;
 	uint8_t *nextCommand;
 
+	// Number of failed heartbeats in a row
+	uint32_t failedHeartbeats;
 	uint64_t nextHeartbeatTime;
 	uint32_t heartbeatFrequency;
 	motor_state motorState;
@@ -140,6 +144,8 @@ typedef struct motor_driver
 	// This doesn't matter too much, but if I properly implement foc control in the firmware, then it might be usefull
 	uint8_t motorModulationMethod;
 	// uint8_t receivingBuffer[94];
+
+	uint8_t lastSyncword;
 } motor_driver_t;
 
 uint8_t motorReceivingBuffer[MOTOR_COUNT][64] __attribute__((aligned(64)));
@@ -208,6 +214,26 @@ uint8_t *motor_clear_active_command(motor_driver_t *motor)
 	return buffer;
 }
 
+void motor_transfer_active_command(motor_driver_t *motor)
+{
+	uint8_t packetSize = get_motor_packet_total_size(motor->activeCommand);
+	// Start dma transfer
+	dma_channel_transfer_from_buffer_now(motor->transmissionDmaChannel, motor->activeCommand, packetSize);
+	motor->responseState = waiting_for_response_keyword;
+	motor->responseHead = motor->responseBuffer;
+}
+
+int motor_resend_active_command(motor_driver_t *motor)
+{
+	if (motor->sendAttempts < motor->maxRetryCount)
+	{
+		motor->sendAttempts++;
+		motor_transfer_active_command(motor);
+		return 1;
+	}
+	return 0;
+}
+
 // Assumes buffer is good
 void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
 {
@@ -239,7 +265,7 @@ void copy_packet(uint8_t *src, uint8_t *dst)
 	memcpy(dst, src, size);
 }
 
-void report_command_failed(motor_driver_t *const motor)
+void report_command_failed(motor_driver_t *const motor, command_result_t result, void *args, uint32_t size)
 {
 	deref_buffer(motor->activeCommand);
 	motor->activeCommand = 0;
@@ -250,17 +276,6 @@ void read_buffer(motor_driver_t *const motor)
 	uint8_t index = dma_channel_hw_addr(motor->receivingDmaChannel)->transfer_count;
 
 	int16_t amountRead = (motor->lastIndex - index) & 63;
-
-	if (amountRead < 0)
-	{
-		// TODO fix
-		// Parse wrap around
-
-		report_command_failed(motor);
-		motor->lastIndex = index;
-
-		return;
-	}
 
 	uint8_t offset = (128 - motor->lastIndex) & 63;
 
@@ -278,6 +293,7 @@ void read_buffer(motor_driver_t *const motor)
 				*motor->responseHead = readChar;
 				motor->responseHead++;
 				motor->responseState = waiting_for_response_size;
+				motor->lastSyncword = offset + i;
 			}
 			break;
 		case waiting_for_response_size: {
@@ -285,7 +301,7 @@ void read_buffer(motor_driver_t *const motor)
 
 			if (motor->readRemaining > 60)
 			{
-				report_command_failed(motor);
+				report_command_failed(motor, command_failed_incorrect_parameter_size, &readChar, sizeof(readChar));
 
 				motor->lastIndex = index;
 				return;
@@ -336,16 +352,27 @@ int motor_response_data_corruption_check(motor_driver_t *const motor)
 	{
 		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand);
 
-		uint8_t *buffer = motor_clear_active_command(motor);
+		// Heartbeat command
 		if (sentCommandID == GET_MOTOR_STATE_COMMAND)
 		{
+			// Only resend if there isn't already an outstanding command
+			if (!motor->nextCommand)
+			{
+				if (motor_resend_active_command(motor))
+					return 0;
+			}
+
+			uint8_t *buffer = motor_clear_active_command(motor);
 			deref_buffer(buffer);
+			// Report failure
+			motor->failedHeartbeats++;
 		}
 		else
 		{
-			*buffer = (uint8_t)command_failed_data_corruption;
-
-			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 1);
+			if (motor_resend_active_command(motor))
+				return 0;
+			uint16_t errorDetails[2] = {calculatedChecksum, packetCheckSum};
+			report_command_failed(motor, command_failed_data_corruption, errorDetails, sizeof(errorDetails));
 		}
 		return 0;
 	}
@@ -367,19 +394,20 @@ int motor_response_correct_matching_id_check(motor_driver_t *const motor)
 	{
 		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand);
 
-		uint8_t *buffer = motor_clear_active_command(motor);
 		if (sentCommandID == GET_MOTOR_STATE_COMMAND)
 		{
+			motor->failedHeartbeats++;
+			uint8_t *buffer = motor_clear_active_command(motor);
 			deref_buffer(buffer);
 		}
 		else
 		{
-			*buffer = (uint8_t)command_failed_command_id_mismatch;
-			*(buffer + 1) = sentCommandID;
-			*(buffer + 2) = receivedCommandID;
-			// Packet failed to execute error
+			uint8_t errorDetails[2] =
+				{
+					sentCommandID,
+					receivedCommandID};
 
-			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 3);
+			report_command_failed(motor, command_failed_command_id_mismatch, errorDetails, sizeof(errorDetails));
 		}
 		packetErrorCOunt++;
 		return 0;
@@ -407,11 +435,8 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 		}
 		else
 		{
-			*buffer = (uint8_t)command_failed_execution_state_not_ok;
-			*(buffer + 1) = state;
-			// Packet failed to execute error
-
-			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 2);
+			uint8_t errorDetails[1] = {state};
+			report_command_failed(motor, command_failed_execution_state_not_ok, errorDetails, sizeof(errorDetails));
 			packetErrorCOunt++;
 		}
 		return 0;
@@ -443,7 +468,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 		motor->motorState.current = fixed_to_float(nativeMotorState->current);
 		motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
 		motor->motorState.odometry = nativeMotorState->odometry;
-
+		motor->failedHeartbeats = 0;
 		break;
 	}
 	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
@@ -480,8 +505,6 @@ void motor_communication_task(motor_driver_t *motor)
 
 		if (motor->responseState == response_received)
 		{
-			*motor->responseBuffer = 0;
-
 			if (motor_response_data_corruption_check(motor) == 0)
 				return;
 
@@ -538,16 +561,10 @@ void motor_communication_task(motor_driver_t *motor)
 			loopCount = 0;
 		}
 
-		uint8_t packetSize = get_motor_packet_total_size(motor->activeCommand);
-		// Start dma transfer
-		dma_channel_transfer_from_buffer_now(motor->transmissionDmaChannel, motor->activeCommand, packetSize);
+		motor->sendAttempts = 1;
+		motor_transfer_active_command(motor);
 
-		// motor->responseBuffer[0] = 0;
-
-		motor->responseState = waiting_for_response_keyword;
-		// dma_channel_transfer_to_buffer_now(motor->receivingDmaChannel, motor->responseBuffer, 1);
 		motor->timeoutTime = powman_timer_get_ms() + 50;
-		motor->responseHead = motor->responseBuffer;
 	}
 }
 
@@ -656,7 +673,7 @@ void init_motor(uint8_t motorId, struct uart_instance *uartInstance)
 	driver->receivingDmaChannel = dma_claim_unused_channel(true);
 	driver->activeCommand = 0;
 	driver->heartbeatFrequency = 100;
-
+	driver->maxRetryCount = 3;
 	// heart_beat heartBeat =
 	// 	{
 	// 		100,

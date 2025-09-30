@@ -18,7 +18,7 @@ void motor_driver_task();
 
 #define MOTOR_COUNT 2
 
-enum command_result
+typedef enum command_result
 {
 	command_ok,
 	command_failed_buffer_allocation_failed,
@@ -35,6 +35,6 @@ enum command_result
 	command_failed_execution_state_not_ok,
 
 	commaind_failed_timedout,
-};
+}command_result_t;
 
 #endif
