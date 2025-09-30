@@ -29,6 +29,12 @@ enum command_result
 	command_failed_missing_header,
 	command_failed_invalid_identifier,
 	command_failed_incorrect_parameter_size,
+
+	command_failed_command_id_mismatch,
+	command_failed_data_corruption,
+	command_failed_execution_state_not_ok,
+
+	commaind_failed_timedout,
 };
 
 #endif

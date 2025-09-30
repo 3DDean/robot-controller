@@ -82,7 +82,8 @@ typedef struct motor_packet_header
  */
 typedef struct motor_state
 {
-	uint8_t state;
+	uint8_t isArmed :1;
+	uint8_t disarmReason : 7;
 
 	float current;
 	float voltage;
@@ -96,7 +97,8 @@ typedef struct motor_state
  */
 typedef struct motor_state_gd32_native
 {
-	uint8_t state;
+	uint8_t isArmed :1;
+	uint8_t disarmReason : 7;
 
 	fixed_point current;
 	fixed_point voltage;
@@ -332,11 +334,19 @@ int motor_response_data_corruption_check(motor_driver_t *const motor)
 
 	if (calculatedChecksum != packetCheckSum)
 	{
-		// command_failed_data_corruption
-		uint8_t *buffer = motor_clear_active_command(motor);
-		*buffer = (uint8_t)command_failed_data_corruption;
+		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand);
 
-		// submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 1);
+		uint8_t *buffer = motor_clear_active_command(motor);
+		if (sentCommandID == GET_MOTOR_STATE_COMMAND)
+		{
+			deref_buffer(buffer);
+		}
+		else
+		{
+			*buffer = (uint8_t)command_failed_data_corruption;
+
+			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 1);
+		}
 		return 0;
 	}
 	return 1;
@@ -355,15 +365,22 @@ int motor_response_correct_matching_id_check(motor_driver_t *const motor)
 
 	if (sentCommandID != receivedCommandID)
 	{
+		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand);
+
 		uint8_t *buffer = motor_clear_active_command(motor);
+		if (sentCommandID == GET_MOTOR_STATE_COMMAND)
+		{
+			deref_buffer(buffer);
+		}
+		else
+		{
+			*buffer = (uint8_t)command_failed_command_id_mismatch;
+			*(buffer + 1) = sentCommandID;
+			*(buffer + 2) = receivedCommandID;
+			// Packet failed to execute error
 
-		*buffer = (uint8_t)command_failed_command_id_mismatch;
-		*(buffer + 1) = sentCommandID;
-		*(buffer + 2) = receivedCommandID;
-		// Packet failed to execute error
-
-		submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 3);
-
+			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 3);
+		}
 		packetErrorCOunt++;
 		return 0;
 	}
@@ -381,13 +398,22 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 	const uint8_t state = get_motor_response_packet_command_state(motor->responseBuffer);
 	if (state != 0)
 	{
-		uint8_t *buffer = motor_clear_active_command(motor);
-		*buffer = (uint8_t)command_failed_execution_state_not_ok;
-		*(buffer + 1) = state;
-		// Packet failed to execute error
+		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand);
 
-		submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 2);
-		packetErrorCOunt++;
+		uint8_t *buffer = motor_clear_active_command(motor);
+		if (sentCommandID == GET_MOTOR_STATE_COMMAND)
+		{
+			deref_buffer(buffer);
+		}
+		else
+		{
+			*buffer = (uint8_t)command_failed_execution_state_not_ok;
+			*(buffer + 1) = state;
+			// Packet failed to execute error
+
+			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, 2);
+			packetErrorCOunt++;
+		}
 		return 0;
 	}
 	return 1;
@@ -412,7 +438,8 @@ void motor_response_process_command(motor_driver_t *const motor)
 	case GET_MOTOR_STATE_COMMAND: {
 		motor_state_gd32_native *nativeMotorState = (motor_state_gd32_native *)dataStart;
 		// motor->motorState = nativeMotorState->state;
-		motor->motorState.state = nativeMotorState->state;
+		motor->motorState.isArmed = nativeMotorState->isArmed;
+		motor->motorState.disarmReason = nativeMotorState->disarmReason;
 		motor->motorState.current = fixed_to_float(nativeMotorState->current);
 		motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
 		motor->motorState.odometry = nativeMotorState->odometry;
