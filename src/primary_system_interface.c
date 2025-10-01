@@ -127,7 +127,7 @@ void primary_system_interface_task()
 			float velocities[MOTOR_COUNT] = 
 			{
 				(linearVelocity - rotationalAdjustment) / wheelCircumference,
-				(linearVelocity + rotationalAdjustment) / wheelCircumference
+				-(linearVelocity + rotationalAdjustment) / wheelCircumference
 			};
 			
 			result = set_motor_velocities(velocities);
