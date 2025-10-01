@@ -16,6 +16,13 @@ typedef enum command_identifier_enum
 
 	//Possible errors, motor's not armed, control state not set to velocity control
 	SET_VELOCITY_COMMAND,
+	GET_MOTOR_ERROR_COMMAND,
+	GET_MOTOR_PID_PARAMETERS_COMMAND,
+	SET_MOTOR_PID_PARAMETERS_COMMAND,
+	START_MEASURING_PID_METRICS_COMMAND,
+	STOP_MEASURING_PID_METRICS_COMMAND,
+	GET_MEASURED_PID_METRICS_COMMAND,
+
 	NUMBER_OF_COMMAND_IDENTIFIERS
 } command_identifier_t;
 

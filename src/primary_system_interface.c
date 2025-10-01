@@ -167,6 +167,40 @@ void primary_system_interface_task()
 			result = set_motor_velocities(velocities);
 		}
 		break;
+		case GET_MOTOR_ERROR_COMMAND: {
+			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			result = get_motor_error(*motorID);
+			break;
+		}
+		case GET_MOTOR_PID_PARAMETERS_COMMAND: {
+			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			feedback_controller_enum_t *parameters = READ_BUFFER(&itt, uint8_t);
+			result = get_motor_pid_parameters(*motorID, *parameters);
+			break;
+		}
+
+		case SET_MOTOR_PID_PARAMETERS_COMMAND: {
+			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			set_feedback_controller_parameters *parameters = READ_BUFFER(&itt, set_feedback_controller_parameters);
+			result = set_motor_pid_parameters(*motorID, *parameters);
+			break;
+		}
+		case START_MEASURING_PID_METRICS_COMMAND: {
+			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			pid_metrics_test_arguments *parameters = READ_BUFFER(&itt, pid_metrics_test_arguments);
+			result = start_measuring_pid_metrics(*motorID, *parameters);
+			break;
+		}
+		case STOP_MEASURING_PID_METRICS_COMMAND: {
+			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			result = stop_measuring_pid_metrics(*motorID);
+			break;
+		}
+		case GET_MEASURED_PID_METRICS_COMMAND: {
+			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			result = get_measured_pid_metrics(*motorID);
+			break;
+		}
 
 		default:
 			// Unknown command

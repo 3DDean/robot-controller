@@ -16,6 +16,7 @@ Motor state tracks
 #include "hardware/powman.h"
 #include "hardware/ticks.h"
 #include "hardware/timer.h"
+#include "motor_packet.h"
 #include "uart.h"
 #include "usb_common.h"
 #include "usb_driver.h"
@@ -25,20 +26,23 @@ Motor state tracks
 #include <stdint.h>
 #include <string.h>
 
-#define MOTOR_PACKET_SYNCWORD '/'
-typedef uint8_t syncword_t;
-typedef uint16_t motor_checksum_t;
 #define MOTOR_COMMAND_QUEUE 4
 
 #define MOTOR_COMMAND_GROUP (2 << 5)
 
-#define ARM_MOTOR_COMMAND					(MOTOR_COMMAND_GROUP | 0)
-#define DISARM_MOTOR_COMMAND				(MOTOR_COMMAND_GROUP | 1)
-#define GET_MOTOR_STATE_COMMAND				(MOTOR_COMMAND_GROUP | 2)
-#define GET_MOTOR_CONTROL_CONFIG_COMMAND	(MOTOR_COMMAND_GROUP | 3)
-#define SET_MODULATION_METHOD_MOTOR_COMMAND (MOTOR_COMMAND_GROUP | 4)
-#define SET_MOTION_METHOD_MOTOR_COMMAND		(MOTOR_COMMAND_GROUP | 5)
-#define SET_MOTOR_MOTION_TARGET_COMMAND		(MOTOR_COMMAND_GROUP | 6)
+#define ARM_MOTOR_COMMAND					   (MOTOR_COMMAND_GROUP | 0)
+#define DISARM_MOTOR_COMMAND				   (MOTOR_COMMAND_GROUP | 1)
+#define GET_MOTOR_STATE_COMMAND				   (MOTOR_COMMAND_GROUP | 2)
+#define GET_MOTOR_CONTROL_CONFIG_COMMAND	   (MOTOR_COMMAND_GROUP | 3)
+#define SET_MODULATION_METHOD_MOTOR_COMMAND	   (MOTOR_COMMAND_GROUP | 4)
+#define SET_MOTION_METHOD_MOTOR_COMMAND		   (MOTOR_COMMAND_GROUP | 5)
+#define SET_MOTOR_MOTION_TARGET_COMMAND		   (MOTOR_COMMAND_GROUP | 6)
+#define GET_MOTOR_ERROR_COMMAND				   (MOTOR_COMMAND_GROUP | 7)
+#define GET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_COMMAND_GROUP | 8)
+#define SET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_COMMAND_GROUP | 9)
+#define START_MEASURING_PID_METRICS_COMMAND	   (MOTOR_COMMAND_GROUP | 10)
+#define STOP_MEASURING_PID_METRICS_COMMAND	   (MOTOR_COMMAND_GROUP | 11)
+#define GET_MOTOR_MEASURED_PID_METRICS_COMMAND (MOTOR_COMMAND_GROUP | 12)
 
 #define MOTOR_ARM_STATE_MASK 0x1
 
@@ -66,17 +70,6 @@ typedef enum response_state
 } response_state_t;
 
 /**
- * @brief Helper for tracking
- *
- */
-typedef struct motor_packet_header
-{
-	syncword_t syncword;
-	uint8_t size;
-	uint8_t commandId;
-} motor_packet_header_t;
-
-/**
  * @brief Type corrected
  *
  */
@@ -89,23 +82,6 @@ typedef struct motor_state
 	float voltage;
 	int32_t odometry;
 } motor_state;
-
-#pragma pack(1)
-/**
- * @brief Motor driver native type
- *
- */
-typedef struct motor_state_gd32_native
-{
-	uint8_t isArmed : 1;
-	uint8_t disarmReason : 7;
-
-	fixed_point current;
-	fixed_point voltage;
-	int32_t odometry;
-} motor_state_gd32_native;
-
-#pragma pack()
 
 typedef struct motor_driver
 {
@@ -140,9 +116,9 @@ typedef struct motor_driver
 	uint8_t *receivingBuffer;
 
 	// Torque = 0, Angle = 1, Velocity = 2
-	uint8_t motorMotionMethod;
+	uint8_t motionMethod;
 	// This doesn't matter too much, but if I properly implement foc control in the firmware, then it might be usefull
-	uint8_t motorModulationMethod;
+	uint8_t modulationMethod;
 	// uint8_t receivingBuffer[94];
 
 	uint8_t lastSyncword;
@@ -161,46 +137,6 @@ void read_receiving(motor_driver_t *motor, uint8_t *dest, uint32_t offset)
 {
 	// assert(offset < 32);
 	*dest = motor->receivingBuffer[offset];
-}
-
-uint8_t get_motor_packet_data_size(uint8_t *ptr)
-{
-	motor_packet_header_t *packetHeader = (motor_packet_header_t *)ptr;
-
-	return packetHeader->size;
-}
-
-uint8_t get_motor_packet_total_size(uint8_t *ptr)
-{
-	const uint8_t dataSize = get_motor_packet_data_size(ptr);
-
-	// Syncword + size
-	const uint8_t headerSize = 2;
-	return dataSize + headerSize + sizeof(motor_checksum_t);
-}
-
-uint8_t get_motor_packet_command_id(uint8_t *ptr)
-{
-	motor_packet_header_t *packetHeader = (motor_packet_header_t *)ptr;
-	return packetHeader->commandId;
-}
-
-uint16_t get_motor_packet_checksum(uint8_t *ptr)
-{
-	uint8_t dataSize = get_motor_packet_data_size(ptr);
-	uint8_t *crcPtr = ptr + dataSize + 2;
-	return *((uint16_t *)(crcPtr));
-}
-
-uint8_t get_motor_response_packet_command_state(uint8_t *ptr)
-{
-	uint8_t *statusPtr = sizeof(motor_packet_header_t) + ptr;
-	return *statusPtr;
-}
-
-uint8_t *get_motor_response_packet_data(uint8_t *ptr)
-{
-	return sizeof(motor_packet_header_t) + ptr + 1;
 }
 
 /**
@@ -446,6 +382,10 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 	return 1;
 }
 
+void report_motor_specific_command(motor_driver_t *const motor, void *args, uint32_t size)
+{
+}
+
 /**
  * @brief Process a the response packet
  *
@@ -461,6 +401,11 @@ void motor_response_process_command(motor_driver_t *const motor)
 	// Parse command data
 	switch (commandID)
 	{
+
+	case ARM_MOTOR_COMMAND:
+		break;
+	case DISARM_MOTOR_COMMAND:
+		break;
 		// Commands that will return extra data
 	case GET_MOTOR_STATE_COMMAND: {
 		motor_state_gd32_native *nativeMotorState = (motor_state_gd32_native *)dataStart;
@@ -474,18 +419,84 @@ void motor_response_process_command(motor_driver_t *const motor)
 		break;
 	}
 	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
-		motor->motorModulationMethod = *dataStart;
-		motor->motorMotionMethod = *(dataStart + 1);
+		motor->modulationMethod = *dataStart;
+		motor->motionMethod = *(dataStart + 1);
 		break;
 		// case
 		// get_pid_metrics_motor_control_command
 	case SET_MODULATION_METHOD_MOTOR_COMMAND:
 		// Update
-		motor->motorModulationMethod = get_motor_response_packet_command_state(motor->activeCommand);
+		motor->modulationMethod = get_motor_response_packet_command_state(motor->activeCommand);
 		break;
 	case SET_MOTION_METHOD_MOTOR_COMMAND:
-		motor->motorMotionMethod = get_motor_response_packet_command_state(motor->activeCommand);
+		motor->motionMethod = get_motor_response_packet_command_state(motor->activeCommand);
 		break;
+
+	case GET_MOTOR_PID_PARAMETERS_COMMAND: {
+		set_feedback_controller_parameters_gd32_native *nativeParameters = (set_feedback_controller_parameters_gd32_native *)dataStart;
+		set_feedback_controller_parameters parameters =
+			{
+				.targetController = nativeParameters->targetController,
+				.parameters =
+					{
+						.proportionalGain = fixed_to_float(nativeParameters->parameters.proportionalGain),
+						.integratorGain = fixed_to_float(nativeParameters->parameters.integratorGain),
+						.differentiatorGain = fixed_to_float(nativeParameters->parameters.differentiatorGain),
+						.lowPassFilterTimeConstant = fixed_to_float(nativeParameters->parameters.lowPassFilterTimeConstant),
+						.rampLimit = fixed_to_float(nativeParameters->parameters.rampLimit),
+						.outputLimit = {
+							fixed_to_float(nativeParameters->parameters.outputLimit.min),
+							fixed_to_float(nativeParameters->parameters.outputLimit.max),
+						},
+
+						.integratorLimit = {
+							fixed_to_float(nativeParameters->parameters.integratorLimit.min),
+							fixed_to_float(nativeParameters->parameters.integratorLimit.max),
+						}}};
+		report_motor_specific_command(motor, &parameters, sizeof(parameters));
+		break;
+		// TODO copy to buffer
+	}
+	case SET_MOTOR_PID_PARAMETERS_COMMAND: {
+		uint8_t parameters = 0;
+		report_motor_specific_command(motor, &parameters, sizeof(parameters));
+		break;
+	}
+	case START_MEASURING_PID_METRICS_COMMAND: {
+		uint8_t parameters = 0;
+		report_motor_specific_command(motor, &parameters, sizeof(parameters));
+		break;
+	}
+	case STOP_MEASURING_PID_METRICS_COMMAND: {
+		uint8_t parameters = 0;
+		report_motor_specific_command(motor, &parameters, sizeof(parameters));
+		break;
+	}
+	case GET_MOTOR_MEASURED_PID_METRICS_COMMAND: {
+		pid_performance_metrics_gd32_native *nativeParameters = (pid_performance_metrics_gd32_native *)dataStart;
+
+		pid_performance_metrics_packed parameters = {
+			.isOvershooting = nativeParameters->isOvershooting,
+			.wasInBounds = nativeParameters->wasInBounds,
+
+			.startTime = nativeParameters->startTime,
+			.settleTime = nativeParameters->settleTime,
+			.riseTime = nativeParameters->riseTime,
+
+			.desiredAmplitude = fixed_to_float(nativeParameters->desiredAmplitude),
+
+			.peakTime = nativeParameters->peakTime,
+			.peak = fixed_to_float(nativeParameters->peak),
+
+			.lastAbsError = fixed_to_float(nativeParameters->lastAbsError),
+			.lastValue = fixed_to_float(nativeParameters->lastValue),
+			.output = fixed_to_float(nativeParameters->output),
+
+			.startValue = fixed_to_float(nativeParameters->startValue),
+		};
+		report_motor_specific_command(motor, &parameters, sizeof(parameters));
+		break;
+	}
 	}
 }
 
@@ -699,6 +710,23 @@ void motor_driver_init()
 	}
 }
 
+int motor_has_command_queued(motor_driver_t *driver)
+{
+	if (driver->nextCommand)
+		return 1;
+	return 0;
+}
+
+#define MOTOR_HAS_COMMAND_QUEUED_HELPER(MOTOR) \
+	if (motor_has_command_queued(MOTOR))       \
+		return command_failed_command_already_queued;
+
+#define MOTOR_ALLOCATE_BUFFER_HELPER(BUFFER)  \
+	uint8_t *BUFFER = get_available_buffer(); \
+	if (!BUFFER)                              \
+		return command_failed_buffer_allocation_failed;
+
+// TODO rename to motor_queue_next_command
 int send_motor_command(uint8_t identifier, uint8_t *buffer)
 {
 	if (!motorDrivers[identifier].nextCommand)
@@ -713,7 +741,7 @@ int set_motor_velocities(float *velocity)
 {
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
-		if (motorDrivers[i].motorMotionMethod != velocity_motor_control_motion_control_method)
+		if (motorDrivers[i].motionMethod != velocity_motor_control_motion_control_method)
 			return command_failed_incorrect_motion_mode;
 	}
 
@@ -787,4 +815,85 @@ int set_motion_control_method_motor_command(uint8_t motionMethod)
 int set_modulation_method_motor_command(uint8_t modulationMethod)
 {
 	return send_to_all(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod));
+}
+
+int get_motor_error(uint8_t motorID)
+{
+	motor_driver_t *motor = &motorDrivers[motorID];
+	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+	write_packet(buffer, GET_MOTOR_ERROR_COMMAND, NULL, 0);
+	return command_ok;
+}
+
+int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t)
+{
+	motor_driver_t *motor = &motorDrivers[motorID];
+	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+	write_packet(buffer, GET_MOTOR_PID_PARAMETERS_COMMAND, NULL, 0);
+	return command_ok;
+}
+
+int set_motor_pid_parameters(uint8_t motorID, set_feedback_controller_parameters parameters)
+{
+	motor_driver_t *motor = &motorDrivers[motorID];
+	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+
+	set_feedback_controller_parameters_gd32_native setFeedback =
+		{
+			.targetController = parameters.targetController,
+			.parameters =
+				{
+					.proportionalGain = float_to_fixed(parameters.parameters.proportionalGain),
+					.integratorGain = float_to_fixed(parameters.parameters.integratorGain),
+					.differentiatorGain = float_to_fixed(parameters.parameters.differentiatorGain),
+					.lowPassFilterTimeConstant = float_to_fixed(parameters.parameters.lowPassFilterTimeConstant),
+					.rampLimit = float_to_fixed(parameters.parameters.rampLimit),
+					.outputLimit = {
+						float_to_fixed(parameters.parameters.outputLimit.min),
+						float_to_fixed(parameters.parameters.outputLimit.max),
+					},
+
+					.integratorLimit = {
+						float_to_fixed(parameters.parameters.integratorLimit.min),
+						float_to_fixed(parameters.parameters.integratorLimit.max),
+					}}};
+
+	write_packet(buffer, SET_MOTOR_PID_PARAMETERS_COMMAND, &setFeedback, sizeof(setFeedback));
+	return command_ok;
+}
+
+int start_measuring_pid_metrics(uint8_t motorID, pid_metrics_test_arguments parameters)
+{
+	motor_driver_t *motor = &motorDrivers[motorID];
+	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+	// TODO
+	pid_metrics_test_arguments nativeParams = {
+		.feedbackIdentifier = parameters.feedbackIdentifier,
+		.setValue = float_to_fixed(parameters.setValue),
+		.desiredAmplitude = float_to_fixed(parameters.desiredAmplitude),
+	};
+	write_packet(buffer, START_MEASURING_PID_METRICS_COMMAND, &parameters, sizeof(parameters));
+	return command_ok;
+}
+
+int stop_measuring_pid_metrics(uint8_t motorID)
+{
+	motor_driver_t *motor = &motorDrivers[motorID];
+	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+	write_packet(buffer, STOP_MEASURING_PID_METRICS_COMMAND, NULL, 0);
+	return command_ok;
+}
+
+int get_measured_pid_metrics(uint8_t motorID)
+{
+	motor_driver_t *motor = &motorDrivers[motorID];
+	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+	write_packet(buffer, GET_MOTOR_MEASURED_PID_METRICS_COMMAND, NULL, 0);
+	return command_ok;
 }
