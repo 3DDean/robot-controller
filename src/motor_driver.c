@@ -146,6 +146,8 @@ typedef struct motor_driver
 	// uint8_t receivingBuffer[94];
 
 	uint8_t lastSyncword;
+
+	float setPoint;
 } motor_driver_t;
 
 uint8_t motorReceivingBuffer[MOTOR_COUNT][64] __attribute__((aligned(64)));
@@ -735,6 +737,7 @@ int set_motor_velocities(float *velocity)
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
+		motorDrivers[i].setPoint = velocity[i];
 		motorDrivers[i].nextCommand = motorBuffer[i];
 	}
 	return command_ok;
