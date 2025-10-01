@@ -479,10 +479,10 @@ void motor_response_process_command(motor_driver_t *const motor)
 		// get_pid_metrics_motor_control_command
 	case SET_MODULATION_METHOD_MOTOR_COMMAND:
 		// Update
-		motor->motorModulationMethod = *get_motor_response_packet_data(motor->activeCommand);
+		motor->motorModulationMethod = get_motor_response_packet_command_state(motor->activeCommand);
 		break;
 	case SET_MOTION_METHOD_MOTOR_COMMAND:
-		motor->motorMotionMethod = *get_motor_response_packet_data(motor->activeCommand);
+		motor->motorMotionMethod = get_motor_response_packet_command_state(motor->activeCommand);
 		break;
 	}
 }
