@@ -99,6 +99,7 @@ void init_uart()
 i2c_instance *instance;
 int main()
 {
+	init_primary_system_interface();
 	uart_handler_init();
 	init_buffer();
 	init_uart();

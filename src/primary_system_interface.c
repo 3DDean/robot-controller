@@ -56,8 +56,24 @@ uint8_t *buffer_iterator_read(buffer_iterator_t *iterator, uint32_t amount)
 
 #define READ_BUFFER(iteratorPtr, type) (type *)buffer_iterator_read(iteratorPtr, sizeof(type))
 
-float wheelSeparation = 0.525;
-float wheelCircumference = 0.515;
+typedef struct
+{
+	float wheelSeparation;
+	float wheelCircumference;
+} primary_system_interface_t;
+
+primary_system_interface_t systemInterface;
+
+void init_primary_system_interface()
+{
+	primary_system_interface_t initialState =
+		{
+			.wheelSeparation = 0.525,
+			.wheelCircumference = 0.515,
+		};
+
+	systemInterface = initialState;
+}
 
 void primary_system_interface_task()
 {
@@ -122,12 +138,12 @@ void primary_system_interface_task()
 			float rotationalVelocity = params->rotationalVelocity.z;
 			//Originally modified from
 			//https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
-			float rotationalAdjustment = rotationalVelocity * wheelSeparation / 2;
+			float rotationalAdjustment = rotationalVelocity * systemInterface.wheelSeparation / 2;
 
 			float velocities[MOTOR_COUNT] = 
 			{
-				(linearVelocity - rotationalAdjustment) / wheelCircumference,
-				-(linearVelocity + rotationalAdjustment) / wheelCircumference
+				(linearVelocity - rotationalAdjustment) / systemInterface.wheelCircumference,
+				-(linearVelocity + rotationalAdjustment) / systemInterface.wheelCircumference
 			};
 			
 			result = set_motor_velocities(velocities);
