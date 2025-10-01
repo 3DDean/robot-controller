@@ -6,7 +6,7 @@
 #include "usb_driver.h"
 #include "motor_driver.h"
 #include "usb_common.h"
-
+#include "hardware/powman.h"
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
 
@@ -58,8 +58,13 @@ uint8_t *buffer_iterator_read(buffer_iterator_t *iterator, uint32_t amount)
 
 typedef struct
 {
+	uint8_t locomotionArmed;
+
 	float wheelSeparation;
 	float wheelCircumference;
+
+	uint32_t psiCommunicationTimeoutTime;
+	uint64_t psiCommunicationTimeout;
 } primary_system_interface_t;
 
 primary_system_interface_t systemInterface;
@@ -68,11 +73,22 @@ void init_primary_system_interface()
 {
 	primary_system_interface_t initialState =
 		{
+			.locomotionArmed = 0,
+
 			.wheelSeparation = 0.525,
 			.wheelCircumference = 0.515,
+
+			.psiCommunicationTimeoutTime = 1000,
+			.psiCommunicationTimeout = 0,
 		};
 
 	systemInterface = initialState;
+}
+
+void update_communication_timeout()
+{
+	uint64_t timer = powman_timer_get_ms();
+	systemInterface.psiCommunicationTimeout = timer + systemInterface.psiCommunicationTimeoutTime;
 }
 
 void primary_system_interface_task()
@@ -113,9 +129,11 @@ void primary_system_interface_task()
 		{
 		case ARM_MOTOR_COMMAND:
 			result = arm_motor_command();
+			systemInterface.locomotionArmed = 1;
 			break;
 		case DISARM_MOTOR_COMMAND:
 			result = disarm_motor_command();
+			systemInterface.locomotionArmed = 0;
 			break;
 		case SET_MOTION_CONTROL_METHOD_COMMAND:
 		{
@@ -165,6 +183,16 @@ void primary_system_interface_task()
 		{
 			*currentBuffer.data = result;
 			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, currentBuffer.data, sizeof(int));
+		}
+	}
+
+	uint64_t time = powman_timer_get_ms();
+	if(systemInterface.psiCommunicationTimeout < time)
+	{
+		if(systemInterface.locomotionArmed)
+		{	
+			systemInterface.locomotionArmed = 0;
+			disarm_motor_command();
 		}
 	}
 }

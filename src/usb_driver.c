@@ -138,6 +138,7 @@ bool primary_system_interface_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr
 		uint8_t *endpointBuffer = get_endpoint_out_buffer(rhport, ep_addr);
 		if (XFER_RESULT_SUCCESS == result)
 		{
+			update_communication_timeout();
 			// Parse command an execute it accordingly
 			uint8_t *ptr = get_available_buffer();
 			if (ptr)

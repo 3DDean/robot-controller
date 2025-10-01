@@ -68,4 +68,6 @@ void primary_system_interface_submit_usb_buffer(struct buffer_t);
 void primary_system_interface_task();
 
 void init_primary_system_interface();
+
+void update_communication_timeout();
 #endif
