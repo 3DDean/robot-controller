@@ -123,6 +123,7 @@ void primary_system_interface_task()
 			uint32_t commandSize = command_table[header->identifier].commandSize;
 			if (commandSize != currentBuffer.size)
 			{
+				result = command_failed_incorrect_parameter_size;
 				report_command_size_mismatch(header->identifier, command_table[header->identifier].commandSize, currentBuffer.size);
 				goto buffer_deref_jmp;
 			}
