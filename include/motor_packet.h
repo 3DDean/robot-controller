@@ -81,7 +81,7 @@ typedef struct
 	feedback_controller_enum_t feedbackIdentifier;
 	fixed_point setValue;
 	fixed_point desiredAmplitude;
-} pid_metrics_test_arguments;
+} pid_metrics_test_arguments_gd32_native;
 
 typedef struct
 {
