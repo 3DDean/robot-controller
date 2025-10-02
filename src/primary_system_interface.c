@@ -149,6 +149,10 @@ void primary_system_interface_task()
 			result = set_modulation_method_motor_command(*motionControl, time+timeout);
 		}
 		break;
+		case GET_MOTOR_CONTROL_CONFIG_USB:{
+			result = get_motor_control_config(time+timeout);
+			break;
+		}
 			// Possible errors, motor's not armed, control state not set to velocity control
 
 		case SET_VELOCITY_COMMAND_USB: {

@@ -950,6 +950,11 @@ int set_modulation_method_motor_command(uint8_t modulationMethod, uint64_t timeo
 	return send_to_all(SET_MODULATION_METHOD_MOTOR_COMMAND, &modulationMethod, sizeof(modulationMethod), timeout);
 }
 
+int get_motor_control_config(uint64_t timeout)
+{
+	return send_to_all(GET_MOTOR_CONTROL_CONFIG_COMMAND, NULL, 0, timeout);
+}
+
 int get_motor_error(uint8_t motorID, uint64_t timeout)
 {
 	motor_driver_t *motor = &motorDrivers[motorID];

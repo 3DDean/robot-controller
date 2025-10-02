@@ -77,6 +77,8 @@ int set_modulation_method_motor_command(uint8_t modulationMethod, uint64_t timeo
 // Make sure motors are in veloicty mode
 int set_motor_velocities(float *velocity, uint64_t timeout);
 
+int get_motor_control_config(uint64_t timeout);
+
 int get_motor_error(uint8_t motorID, uint64_t timeout);
 int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t, uint64_t timeout);
 int set_motor_pid_parameters(uint8_t motorID, set_feedback_controller_parameters parameters, uint64_t timeout);
