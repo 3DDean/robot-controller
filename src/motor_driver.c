@@ -509,6 +509,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 		motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
 		motor->motorState.odometry = nativeMotorState->odometry;
 		motor->failedHeartbeats = 0;
+		//TODO Add this to host level commands
 		break;
 	}
 	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
@@ -594,6 +595,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 			.startValue = fixed_to_float(nativeParameters->startValue),
 		};
 		response.getPidPreformanceMetrics = parameters;
+		argumentSize += sizeof(parameters);
 		break;
 	}
 	}
