@@ -112,7 +112,7 @@ typedef enum command_result
 	command_failed_data_corruption,
 	command_failed_execution_state_not_ok,
 
-	commaind_failed_timedout,
+	command_failed_timeout,
 } command_result_t;
 
 typedef struct motor_driver motor_driver_t;

@@ -635,7 +635,7 @@ void motor_communication_task(motor_driver_t *motor)
 			return;
 		else
 		{
-			motor->activeCommand.callback(motor, commaind_failed_timedout, NULL, 0);
+			motor->activeCommand.callback(motor, command_failed_timeout, NULL, 0);
 			// command_failed_timeout
 			// Timeout has occurred
 		}
