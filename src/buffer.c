@@ -15,6 +15,11 @@ struct fifo_buffer availableBuffers = {
 	sizeof(uint8_t *),
 	(uint8_t *)usbBuffer};
 
+void assert_pointer_buffer_is_valid(uint8_t* ptr)
+{
+	assert(buffers[0] <= ptr && ptr < bufferEnd);
+}
+
 void init_buffer()
 {
 	memset(referenceCounter, 0, sizeof(referenceCounter));
