@@ -869,7 +869,7 @@ int set_motor_velocities(float *velocity, uint64_t timeout)
 
 	uint8_t *motorBuffer[MOTOR_COUNT + 1];
 
-	if (!reserve_buffers(motorBuffer, MOTOR_COUNT))
+	if (!reserve_buffers(motorBuffer, MOTOR_COUNT+1))
 		return command_failed_buffer_allocation_failed;
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
