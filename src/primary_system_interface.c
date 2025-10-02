@@ -174,7 +174,8 @@ void primary_system_interface_task()
 		break;
 		case GET_MOTOR_ERROR_COMMAND_USB: {
 			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			result = get_motor_error(*motorID, time+timeout);
+			result = command_failed_not_implemented;
+			//result = get_motor_error(*motorID, time+timeout);
 			break;
 		}
 		case GET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
