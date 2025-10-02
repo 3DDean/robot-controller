@@ -598,6 +598,10 @@ void motor_response_process_command(motor_driver_t *const motor)
 		argumentSize += sizeof(parameters);
 		break;
 	}
+	case GET_MOTOR_ERROR_COMMAND:
+		// TODO implement
+		// response.command = GET_MEASURED_PID_METRICS_COMMAND_USB:	
+		break;
 	}
 
 	motor->activeCommand.callback(motor, 0, &response, argumentSize);
