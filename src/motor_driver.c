@@ -1145,7 +1145,9 @@ void motor_all_command_callback(motor_driver_t *const driver, uint8_t state, voi
 	deref_buffer(buffer);
 	if (multiBuffer[index].responses == multiBuffer[index].responseCompleate)
 	{
-		submit_motor_command_response(buffer, size + 2);
+		// TODO add compression
+		uint8_t *response = multiBuffer[index].buffer;
+		submit_motor_command_response(response, multi_motor_command_max_data * MOTOR_COUNT);
 		multiBuffer[index].responses = 0;
 		multiBuffer[index].buffer = 0;
 	}
