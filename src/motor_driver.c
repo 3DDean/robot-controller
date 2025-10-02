@@ -879,6 +879,7 @@ int set_motor_velocities(float *velocity, uint64_t timeout)
 		write_packet(motorBuffer[i], SET_MOTOR_MOTION_TARGET_COMMAND, &velocityFixed, sizeof(velocityFixed));
 	}
 
+	memset(motorBuffer[MOTOR_COUNT], 0, 64);
 	uint8_t multiMotorIndex = get_next_multi_motor_buffer_index();
 	multiBuffer[multiMotorIndex & MULTI_MOTOR_BUFFER_MASK].buffer = motorBuffer[MOTOR_COUNT];
 
@@ -916,6 +917,8 @@ int send_to_all(uint8_t commandID, void *data, uint8_t size, uint64_t timeout)
 	{
 		copy_packet(motorBuffer[0], motorBuffer[i]);
 	}
+
+	memset(motorBuffer[MOTOR_COUNT], 0, 64);
 	uint8_t multiMotorIndex = get_next_multi_motor_buffer_index();
 	multiBuffer[multiMotorIndex & MULTI_MOTOR_BUFFER_MASK].buffer = motorBuffer[MOTOR_COUNT];
 
