@@ -61,6 +61,7 @@ static command_table_entry_t command_table[] =
 	{
 		{ARM_MOTOR_COMMAND_USB, sizeof(command_header_t)},
 		{DISARM_MOTOR_COMMAND_USB, sizeof(command_header_t)},
+		{GET_MOTOR_CONTROL_CONFIG_USB, sizeof(command_header_t)},
 		COMMAND_TABLE_ENTRY(SET_MOTION_CONTROL_METHOD_COMMAND_USB, uint8_t),
 		COMMAND_TABLE_ENTRY(SET_MODULATION_METHOD_MOTOR_USB, uint8_t),
 		COMMAND_TABLE_ENTRY(SET_VELOCITY_COMMAND_USB, set_velocity_params_t)
