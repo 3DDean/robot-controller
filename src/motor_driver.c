@@ -48,17 +48,6 @@ Motor state tracks
 #define MOTOR_ARM_STATE_MASK 0x1
 
 /**
- * @brief Enum for motor motion control method
- *
- */
-typedef enum
-{
-	torque_motor_control_motion_control_method = 0,
-	angle_motor_control_motion_control_method,
-	velocity_motor_control_motion_control_method,
-} motor_control_motion_control_method_enum;
-
-/**
  * @brief Internal enum for tracking response state
  *
  */

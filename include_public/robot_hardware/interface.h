@@ -1,0 +1,163 @@
+#ifndef ROBOT_HARDWARE_INTERFACE_INCLUDE
+#define ROBOT_HARDWARE_INTERFACE_INCLUDE
+#include <stdint.h>
+typedef uint8_t motor_identifier;
+
+typedef uint8_t feedback_controller_enum_t;
+typedef uint32_t time32_us_t;
+
+typedef uint32_t timestamp_ms_t;
+typedef uint32_t identifier_t;
+#pragma pack(1)
+
+typedef struct command_header
+{
+	uint32_t identifier;
+	timestamp_ms_t timestamp;
+} command_header_t;
+
+typedef struct vec3f
+{
+	float x;
+	float y;
+	float z;
+} vec3f_t;
+
+typedef struct limit_packed
+{
+	float min;
+	float max;
+} limit_packed;
+
+typedef struct feedback_controller_parameters
+{
+	float proportionalGain;
+	float integratorGain;
+	float differentiatorGain;
+
+	float lowPassFilterTimeConstant;
+
+	float rampLimit;
+
+	limit_packed outputLimit;
+	limit_packed integratorLimit;
+} feedback_controller_parameters;
+
+typedef struct set_feedback_controller_parameters
+{
+	feedback_controller_enum_t targetController;
+	feedback_controller_parameters parameters;
+} set_feedback_controller_parameters;
+
+typedef struct pid_metrics_test_arguments
+{
+	feedback_controller_enum_t feedbackIdentifier;
+	float setValue;
+	float desiredAmplitude;
+} pid_metrics_test_arguments;
+
+typedef struct pid_performance_metrics_packed
+{
+	uint8_t isOvershooting : 1;
+	uint8_t wasInBounds : 1;
+
+	time32_us_t startTime;
+	time32_us_t settleTime;
+	time32_us_t riseTime;
+
+	float desiredAmplitude;
+
+	time32_us_t peakTime;
+	float peak;
+
+	float lastAbsError;
+	float lastValue;
+	float output;
+
+	float startValue;
+} pid_performance_metrics_packed;
+
+typedef struct set_velocity_params
+{
+	vec3f_t linearVelocity;
+	vec3f_t rotationalVelocity;
+} set_velocity_params_t;
+
+/**
+ * @brief Type corrected
+ *
+ */
+typedef struct motor_state_packed
+{
+	uint8_t isArmed : 1;
+	uint8_t disarmReason : 7;
+
+	float current;
+	float voltage;
+	int32_t odometry;
+} motor_state_packed;
+
+#pragma pack()
+
+/**
+ * @brief COMMAND_IDENTIFIERS
+ * 
+ */
+typedef enum command_identifier_enum
+{
+	ARM_MOTOR_COMMAND_USB = 0,
+	DISARM_MOTOR_COMMAND_USB,
+	SET_MOTION_CONTROL_METHOD_COMMAND_USB,
+	SET_MODULATION_METHOD_MOTOR_USB,
+	GET_MOTOR_CONTROL_CONFIG_USB,
+	// Possible errors, motor's not armed, control state not set to velocity control
+	SET_VELOCITY_COMMAND_USB,
+	GET_MOTOR_ERROR_COMMAND_USB,
+	GET_MOTOR_PID_PARAMETERS_COMMAND_USB,
+	SET_MOTOR_PID_PARAMETERS_COMMAND_USB,
+	START_MEASURING_PID_METRICS_COMMAND_USB,
+	STOP_MEASURING_PID_METRICS_COMMAND_USB,
+	GET_MEASURED_PID_METRICS_COMMAND_USB,
+
+	NUMBER_OF_COMMAND_IDENTIFIERS
+} command_identifier_t;
+
+/**
+ * @brief Enum of command results
+ * 
+ */
+typedef enum command_result
+{
+	command_ok,
+	command_failed_buffer_allocation_failed,
+	command_failed_command_already_buffered,
+	command_failed_command_already_queued,
+	command_failed_incorrect_motion_mode,
+	command_failed_multi_motor_command_buffer_unavailble,
+	command_response_failed_missing_state,
+	command_response_single_exceeds_max_size,
+	command_failed_multi_motor_command_buffer_size_exceeds_allocated,
+	command_failed_missing_header,
+	command_failed_invalid_identifier,
+	command_failed_incorrect_parameter_size,
+
+	command_failed_command_id_mismatch,
+	command_failed_data_corruption,
+	command_failed_execution_state_not_ok,
+
+	command_failed_timeout,
+	command_failed_not_implemented,
+} command_result_t;
+
+/**
+ * @brief Enum for motor motion control method
+ *
+ */
+typedef enum
+{
+	torque_motor_control_motion_control_method = 0,
+	angle_motor_control_motion_control_method,
+	velocity_motor_control_motion_control_method,
+} motor_control_motion_control_method_enum;
+
+#endif

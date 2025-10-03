@@ -59,6 +59,7 @@ target_link_libraries(hardware_bridge
 target_include_directories(hardware_bridge PRIVATE
         ${CMAKE_CURRENT_LIST_DIR}
 		include
+		include_public
 )
 
 # Add any user requested libraries
