@@ -5,6 +5,7 @@ Motor state tracks
 
 */
 
+#include "system_config.h"
 #include "motor_driver.h"
 #include "buffer.h"
 #include "common/fixed_point.h"
@@ -26,6 +27,10 @@ Motor state tracks
 #include <pico/types.h>
 #include <stdint.h>
 #include <string.h>
+
+#define MULTI_MOTOR_BUFFER_SIZE MAX_OUTSTANDING_MULTI_MOTOR_COMMAND_COUNT
+
+#define MULTI_MOTOR_BUFFER_MASK (MULTI_MOTOR_BUFFER_SIZE - 1)
 
 #define MOTOR_COMMAND_GROUP (2 << 5)
 
@@ -79,11 +84,6 @@ typedef struct multi_motor_command_args
 	uint8_t bufferIndex;
 	uint8_t motorIndex;
 } multi_motor_command_args;
-
-// typedef union {
-// 	uint8_t
-// 	;
-// } motor_command_args_t
 
 struct motor_command
 {
@@ -151,9 +151,7 @@ struct motor_driver motorDrivers[MOTOR_COUNT];
 
 uint32_t loopCount;
 uint32_t packetErrorCOunt = 0;
-#define MULTI_MOTOR_BUFFER_SIZE 0x2
 
-#define MULTI_MOTOR_BUFFER_MASK (MULTI_MOTOR_BUFFER_SIZE - 1)
 
 uint8_t multiBufferIndex;
 multi_send_buffer multiBuffer[MULTI_MOTOR_BUFFER_SIZE];

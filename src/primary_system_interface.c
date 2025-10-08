@@ -7,6 +7,7 @@
 #include "motor_driver.h"
 #include "usb_common.h"
 #include "usb_driver.h"
+#include "system_config.h"
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
 
