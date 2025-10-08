@@ -85,6 +85,10 @@ typedef struct multi_motor_command_args
 	uint8_t motorIndex;
 } multi_motor_command_args;
 
+/**
+ * @brief Structure for tracking a motors command execution state
+ * 
+ */
 struct motor_command
 {
 	uint64_t timeout;
@@ -145,7 +149,7 @@ typedef struct multi_send_buffer
 	uint8_t *buffer;
 } multi_send_buffer;
 
-uint8_t motorReceivingBuffer[MOTOR_COUNT][64] __attribute__((aligned(64)));
+uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
 
 struct motor_driver motorDrivers[MOTOR_COUNT];
 

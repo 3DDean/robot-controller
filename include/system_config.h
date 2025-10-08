@@ -1,13 +1,13 @@
 #ifndef SYSTEM_CONFIG_INCLUDE
 #define SYSTEM_CONFIG_INCLUDE
 
-
-
+// Number of motors on the system
 #define MOTOR_COUNT 2
 
-//Defines how many simultaneous multimotor commands we can issue, must be a power of 2
+// Size of the motor receiving buffer, must be a power of 2
+#define MOTOR_RECEIVING_BUFFER_SIZE 64
+
+// Defines how many simultaneous multimotor commands we can issue, must be a power of 2
 #define MAX_OUTSTANDING_MULTI_MOTOR_COMMAND_COUNT 2
-
-
 
 #endif
