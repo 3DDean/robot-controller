@@ -27,8 +27,6 @@ void motor_driver_task();
 
 void init_multi_motor_command_buffers();
 
-#define MOTOR_COUNT 2
-
 typedef struct motor_driver motor_driver_t;
 
 #endif
