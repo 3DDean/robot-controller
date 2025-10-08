@@ -27,8 +27,6 @@ Motor state tracks
 #include <stdint.h>
 #include <string.h>
 
-#define MOTOR_COMMAND_QUEUE 4
-
 #define MOTOR_COMMAND_GROUP (2 << 5)
 
 #define ARM_MOTOR_COMMAND					   (MOTOR_COMMAND_GROUP | 0)
