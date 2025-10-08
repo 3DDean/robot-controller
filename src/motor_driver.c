@@ -5,7 +5,6 @@ Motor state tracks
 
 */
 
-#include "system_config.h"
 #include "motor_driver.h"
 #include "buffer.h"
 #include "common/fixed_point.h"
@@ -19,6 +18,7 @@ Motor state tracks
 #include "hardware/timer.h"
 #include "motor_packet.h"
 #include "primary_system_interface.h"
+#include "system_config.h"
 #include "uart.h"
 #include "usb_common.h"
 #include "usb_driver.h"
@@ -32,7 +32,7 @@ Motor state tracks
 
 #define MULTI_MOTOR_BUFFER_MASK (MULTI_MOTOR_BUFFER_SIZE - 1)
 
-//Motor Firmware commands
+// Motor Firmware commands
 #define MOTOR_COMMAND_GROUP (2 << 5)
 
 #define ARM_MOTOR_COMMAND					   (MOTOR_COMMAND_GROUP | 0)
@@ -80,15 +80,17 @@ typedef struct motor_state
 typedef struct motor_driver motor_driver_t;
 typedef void (*motor_command_callback_func)(motor_driver_t *const motor, uint8_t state, void *args, uint32_t size);
 
+typedef struct multi_motor_command multi_motor_command_t;
+
 typedef struct multi_motor_command_args
 {
-	uint8_t bufferIndex;
-	uint8_t motorIndex;
+	uint8_t responseIndex;
+	multi_motor_command_t *ptr;
 } multi_motor_command_args;
 
 /**
  * @brief Structure for tracking a motors command execution state
- * 
+ *
  */
 struct motor_command
 {
@@ -143,12 +145,22 @@ typedef struct motor_driver
 	float setPoint;
 } motor_driver_t;
 
-typedef struct multi_send_buffer
+struct multi_motor_command
 {
-	uint8_t responseCompleate;
+	uint8_t completionMask;
 	uint8_t responses;
 	uint8_t *buffer;
-} multi_send_buffer;
+};
+
+typedef struct multi_motor_command multi_motor_command_t;
+
+struct multi_motor_command_tracker
+{
+	uint8_t index;
+	multi_motor_command_t commands[MULTI_MOTOR_BUFFER_SIZE];
+} multi_motor_command_tracker;
+
+typedef struct multi_motor_command_tracker multi_motor_command_tracker_t;
 
 uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
 
@@ -157,32 +169,46 @@ struct motor_driver motorDrivers[MOTOR_COUNT];
 uint32_t loopCount;
 uint32_t packetErrorCOunt = 0;
 
+multi_motor_command_tracker_t multiMotorCommandTracker;
 
-uint8_t multiBufferIndex;
-multi_send_buffer multiBuffer[MULTI_MOTOR_BUFFER_SIZE];
-
-void init_multi_motor_command_buffers()
+void init_multi_motor_command_tracker()
 {
+	multiMotorCommandTracker.index = 0;
+
 	for (int i = 0; i < MULTI_MOTOR_BUFFER_SIZE; i++)
 	{
-		multiBuffer[i].responseCompleate = 0x3;
-		multiBuffer[i].responses = 0;
-		multiBuffer[i].buffer = 0;
+		multi_motor_command_t *command = &multiMotorCommandTracker.commands[i];
+
+		command->completionMask = 0x3;
+		command->responses = 0;
+		command->buffer = 0;
 	}
 }
 
-multi_send_buffer *get_next_multi_motor_buffer()
+/**
+ * @brief Get the a free multi motor command
+ *
+ * @return multi_motor_command_t*
+ */
+multi_motor_command_t *get_multi_motor_command()
 {
-	uint8_t index = multiBufferIndex & MULTI_MOTOR_BUFFER_MASK;
-	multi_send_buffer *buffer = &multiBuffer[index];
-	if (buffer->responses)
+	uint8_t index = multiMotorCommandTracker.index & MULTI_MOTOR_BUFFER_MASK;
+
+	multi_motor_command_t *command = &multiMotorCommandTracker.commands[index];
+	if (command->responses)
 		return 0;
-	return buffer;
+
+	return command;
+}
+
+void claim_multi_motor_command()
+{
+	multiMotorCommandTracker.index += 1;
 }
 
 uint8_t get_next_multi_motor_buffer_index()
 {
-	return multiBufferIndex++;
+	return multiMotorCommandTracker.index++;
 }
 
 void motor_heart_beat_callback(motor_driver_t *const driver, uint8_t state, void *args, uint32_t size);
@@ -195,8 +221,8 @@ uint8_t *motor_zero_out_command(motor_command_t *command)
 	command->buffer = 0;
 	command->callback = 0;
 	command->timeout = 0;
-	command->commandArgs.bufferIndex = 0;
-	command->commandArgs.motorIndex = 0;
+	command->commandArgs.ptr = 0;
+	command->commandArgs.responseIndex = 0;
 	return buffer;
 }
 
@@ -499,7 +525,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 		motor->motorState.voltage = fixed_to_float(nativeMotorState->voltage);
 		motor->motorState.odometry = nativeMotorState->odometry;
 		motor->failedHeartbeats = 0;
-		//TODO Add this to host level commands
+		// TODO Add this to host level commands
 		break;
 	}
 	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
@@ -590,7 +616,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 	}
 	case GET_MOTOR_ERROR_COMMAND:
 		// TODO implement
-		// response.command = GET_MEASURED_PID_METRICS_COMMAND_USB:	
+		// response.command = GET_MEASURED_PID_METRICS_COMMAND_USB:
 		break;
 	}
 
@@ -847,26 +873,49 @@ int single_motor_queue_next_command(motor_driver_t *driver, uint8_t *buffer, uin
 	if (!BUFFER)                              \
 		return command_failed_buffer_allocation_failed;
 
+#define SAFETY_CHECK_HELPER(COMMAND) \
+	{                                \
+		int result = COMMAND;        \
+		if (result != command_ok)    \
+			return result;           \
+	}
 // TODO rename to motor_queue_next_command
 
-int set_motor_velocities(float *velocity, uint64_t timeout)
+int are_motors_available()
 {
-	for (int i = 0; i < MOTOR_COUNT; i++)
-	{
-		if (motorDrivers[i].motionMethod != velocity_motor_control_motion_control_method)
-			return command_failed_incorrect_motion_mode;
-	}
-
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
 		if (motor_has_command_queued(&motorDrivers[i]))
 			return command_failed_command_already_queued;
 	}
+	return command_ok;
+}
+
+int check_motors_motion_control_mode(motor_control_motion_control_method_enum method)
+{
+	for (int i = 0; i < MOTOR_COUNT; i++)
+	{
+		if (motorDrivers[i].motionMethod != method)
+			return command_failed_incorrect_motion_mode;
+	}
+}
+
+int set_motor_velocities(float *velocity, uint64_t timeout)
+{
+	SAFETY_CHECK_HELPER(check_motors_motion_control_mode(velocity_motor_control_motion_control_method));
+
+	SAFETY_CHECK_HELPER(are_motors_available());
 
 	uint8_t *motorBuffer[MOTOR_COUNT + 1];
+	multi_motor_command_t *multiMotorCommand = get_multi_motor_command();
 
-	if (!reserve_buffers(motorBuffer, MOTOR_COUNT+1))
+	if (!multiMotorCommand)
+		return command_failed_multi_motor_command_buffer_unavailble;
+
+	if (!reserve_buffers(motorBuffer, MOTOR_COUNT + 1))
 		return command_failed_buffer_allocation_failed;
+
+	claim_multi_motor_command();
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
@@ -876,14 +925,14 @@ int set_motor_velocities(float *velocity, uint64_t timeout)
 	}
 
 	memset(motorBuffer[MOTOR_COUNT], 0, 64);
-	uint8_t multiMotorIndex = get_next_multi_motor_buffer_index();
-	multiBuffer[multiMotorIndex & MULTI_MOTOR_BUFFER_MASK].buffer = motorBuffer[MOTOR_COUNT];
+
+	multiMotorCommand->buffer = motorBuffer[MOTOR_COUNT];
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
 		multi_motor_command_args args = {
-			.bufferIndex = multiMotorIndex,
-			.motorIndex = i,
+			.responseIndex = i,
+			.ptr = multiMotorCommand,
 		};
 		motorDrivers[i].setPoint = velocity[i];
 		motor_queue_next_command(&motorDrivers[i], motorBuffer[i], timeout, motor_all_command_callback, args);
@@ -893,20 +942,18 @@ int set_motor_velocities(float *velocity, uint64_t timeout)
 
 int send_to_all(uint8_t commandID, void *data, uint8_t size, uint64_t timeout)
 {
-	multi_send_buffer *multiMotorCommand = get_next_multi_motor_buffer();
+	SAFETY_CHECK_HELPER(are_motors_available());
+
+	multi_motor_command_t *multiMotorCommand = get_multi_motor_command();
 	if (!multiMotorCommand)
 		return command_failed_multi_motor_command_buffer_unavailble;
-
-	for (int i = 0; i < MOTOR_COUNT; i++)
-	{
-		if (motor_has_command_queued(&motorDrivers[i]))
-			return command_failed_command_already_queued;
-	}
 
 	uint8_t *motorBuffer[MOTOR_COUNT + 1];
 
 	if (!reserve_buffers(motorBuffer, MOTOR_COUNT + 1))
 		return command_failed_buffer_allocation_failed;
+
+	claim_multi_motor_command();
 
 	write_packet(motorBuffer[0], commandID, data, size);
 	for (int i = 1; i < MOTOR_COUNT; i++)
@@ -915,14 +962,13 @@ int send_to_all(uint8_t commandID, void *data, uint8_t size, uint64_t timeout)
 	}
 
 	memset(motorBuffer[MOTOR_COUNT], 0, 64);
-	uint8_t multiMotorIndex = get_next_multi_motor_buffer_index();
-	multiBuffer[multiMotorIndex & MULTI_MOTOR_BUFFER_MASK].buffer = motorBuffer[MOTOR_COUNT];
+	multiMotorCommand->buffer = motorBuffer[MOTOR_COUNT];
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
 		multi_motor_command_args args = {
-			.bufferIndex = multiMotorIndex,
-			.motorIndex = i,
+			.responseIndex = i,
+			.ptr = multiMotorCommand,
 		};
 		motor_queue_next_command(&motorDrivers[i], motorBuffer[i], timeout, motor_all_command_callback, args);
 	}
@@ -1121,11 +1167,12 @@ uint8_t multi_motor_command_max_data = 8;
 
 void motor_all_command_callback(motor_driver_t *const driver, uint8_t state, void *args, uint32_t size)
 {
-	uint8_t index = (driver->activeCommand.commandArgs.bufferIndex & MULTI_MOTOR_BUFFER_MASK);
-	uint8_t offset = (uint8_t)driver->activeCommand.commandArgs.motorIndex;
-	multiBuffer[index].responses |= 1 << offset;
+	multi_motor_command_t *command = driver->activeCommand.commandArgs.ptr;
 
-	uint8_t *ptr = multiBuffer[index].buffer + (multi_motor_command_max_data * offset);
+	uint8_t offset = (uint8_t)driver->activeCommand.commandArgs.responseIndex;
+	command->responses |= 1 << offset;
+
+	uint8_t *ptr = command->buffer + (multi_motor_command_max_data * offset);
 
 	uint8_t nativeCommand = get_motor_packet_command_id(driver->activeCommand.buffer);
 	ptr[0] = convert_to_motor_usb_command(nativeCommand);
@@ -1142,12 +1189,13 @@ void motor_all_command_callback(motor_driver_t *const driver, uint8_t state, voi
 
 	uint8_t *buffer = motor_zero_out_command(&driver->activeCommand);
 	deref_buffer(buffer);
-	if (multiBuffer[index].responses == multiBuffer[index].responseCompleate)
+
+	if (command->responses == command->completionMask)
 	{
 		// TODO add compression
-		uint8_t *response = multiBuffer[index].buffer;
+		uint8_t *response = command->buffer;
 		submit_motor_command_response(response, multi_motor_command_max_data * MOTOR_COUNT);
-		multiBuffer[index].responses = 0;
-		multiBuffer[index].buffer = 0;
+		command->responses = 0;
+		command->buffer = 0;
 	}
 }

@@ -100,7 +100,7 @@ i2c_instance *instance;
 int main()
 {
 	init_primary_system_interface();
-	init_multi_motor_command_buffers();
+	init_multi_motor_command_tracker();
 	uart_handler_init();
 	init_buffer();
 	init_uart();

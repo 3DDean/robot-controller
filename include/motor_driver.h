@@ -25,7 +25,7 @@ int get_measured_pid_metrics(uint8_t motorID, uint64_t timeout);
 void motor_driver_init();
 void motor_driver_task();
 
-void init_multi_motor_command_buffers();
+void init_multi_motor_command_tracker();
 
 typedef struct motor_driver motor_driver_t;
 
