@@ -32,6 +32,7 @@ Motor state tracks
 
 #define MULTI_MOTOR_BUFFER_MASK (MULTI_MOTOR_BUFFER_SIZE - 1)
 
+//Motor Firmware commands
 #define MOTOR_COMMAND_GROUP (2 << 5)
 
 #define ARM_MOTOR_COMMAND					   (MOTOR_COMMAND_GROUP | 0)
