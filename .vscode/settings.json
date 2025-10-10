@@ -42,6 +42,18 @@
 		"tusb.h": "c",
 		"usbd_pvt.h": "c",
 		"usbd.h": "c",
-		"tusb_common.h": "c"
-	}
+		"tusb_common.h": "c",
+		"address_mapped.h": "c",
+		"uart.h": "c",
+		"dma.h": "c",
+		"tusb_types.h": "c",
+		"string.h": "c",
+		"stdio.h": "c",
+		"motor_bus.h": "c",
+		"assert.h": "c",
+		"stdint.h": "c",
+		"types.h": "c"
+	},
+	"cortex-debug.variableUseNaturalFormat": true,
+	"C_Cpp.intelliSenseEngine": "disabled"
 }
