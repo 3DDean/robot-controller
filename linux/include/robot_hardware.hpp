@@ -104,7 +104,7 @@ struct motor_hardware
 
 		if (response.received == 0)
 			return command_no_response_received;
-		return response.buffer[1];
+		return response.buffer[4];
 	}
 
 	int disarm_motor()
@@ -116,7 +116,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[1];
+		return response.buffer[4];
 	}
 
 	int set_motion_control_method(uint8_t motionMethod)
@@ -128,7 +128,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[1];
+		return response.buffer[4];
 	}
 
 	int set_modulation_method(uint8_t motionMethod)
@@ -140,7 +140,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[1];
+		return response.buffer[4];
 	}
 
 	int set_velocity(float linear, float rotational)
@@ -155,7 +155,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return (int)command_no_response_received;
 
-		return response.buffer[1];
+		return response.buffer[4];
 	}
 
 	template <typename... T>

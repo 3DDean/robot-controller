@@ -20,6 +20,22 @@ typedef struct command_header
 	timestamp_ms_t timestamp;
 } command_header_t;
 
+struct hardware_controller_response_header
+{
+	identifier_t command;
+	uint8_t result;
+};
+
+typedef struct hardware_controller_response_header hardware_controller_response_header_t;
+
+struct hardware_controller_response
+{
+	hardware_controller_response_header_t header;
+	uint8_t details[];
+};
+
+typedef struct hardware_controller_response hardware_controller_response_t;
+
 typedef struct vec3f
 {
 	float x;
@@ -111,6 +127,30 @@ struct motion_config_packed
 
 typedef struct motion_config_packed motion_config_packed_t;
 
+// Error details
+struct header_missing_details
+{
+	uint8_t receivedSize;
+	uint8_t requiredSize;
+};
+
+typedef struct header_missing_details header_missing_details_t;
+
+struct invalid_command_identifier_details
+{
+	identifier_t identifier;
+};
+
+typedef struct invalid_command_identifier_details invalid_command_identifier_details_t;
+
+struct incorrect_parameter_size_details
+{
+	uint8_t receivedSize;
+	uint8_t requiredSize;
+};
+
+typedef struct incorrect_parameter_size_details incorrect_parameter_size_details_t;
+
 #pragma pack()
 
 /**
@@ -152,10 +192,12 @@ typedef enum command_result
 	command_response_failed_missing_state,
 	command_response_single_exceeds_max_size,
 	command_failed_multi_motor_command_buffer_size_exceeds_allocated,
+
 	command_failed_missing_header,
 	command_failed_invalid_identifier,
 	command_failed_incorrect_parameter_size,
 
+	// Indicates a mismatch between
 	command_failed_command_id_mismatch,
 	command_failed_data_corruption,
 	command_failed_execution_state_not_ok,

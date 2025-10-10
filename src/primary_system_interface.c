@@ -23,16 +23,25 @@ void primary_system_interface_submit_usb_buffer(struct buffer_t cmdBuff)
 	FIFO_WRITE(psiCommandBuffer, cmdBuff)
 }
 
-void report_missing_header(uint8_t requiredSize, uint8_t sentSize){
+#define HARDWARE_CONTROLLER_RESPONSE_DETAILS_MAX_SIZE (BUFFER_SIZE - sizeof(hardware_controller_response_header_t))
 
-};
-
-void report_command_size_mismatch(uint8_t command, uint8_t requiredSize, uint8_t sentSize){
-
-};
-
-void report_invalid_command_identifier(uint8_t command)
+void report_system_response(uint8_t *buffer, uint8_t result, void *args, uint8_t size)
 {
+	assert(size < HARDWARE_CONTROLLER_RESPONSE_DETAILS_MAX_SIZE);
+	assert(buffer);
+
+	// Copy in case of position mismatch
+	identifier_t commandId = ((command_header_t *)buffer)->identifier;
+
+	hardware_controller_response_t *response = (hardware_controller_response_t *)buffer;
+	response->header.command = commandId;
+	response->header.result = result;
+
+	memcpy(response->details, args, size);
+
+	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, size + sizeof(hardware_controller_response_header_t));
+
+	return;
 }
 
 typedef struct buffer_iterator
@@ -115,28 +124,47 @@ void primary_system_interface_task()
 		buffer_iterator_t itt = BUFFER_ITERATOR_INIT(currentBuffer);
 
 		command_header_t *header = READ_BUFFER(&itt, command_header_t);
+
 		int result = 0;
 
-		if (!header)
+		if (currentBuffer.size < sizeof(command_header_t))
 		{
-			report_missing_header(sizeof(command_header_t), currentBuffer.size);
-			result = command_failed_missing_header;
-			goto buffer_deref_jmp;
-		}
-		else if (header->identifier > NUMBER_OF_COMMAND_IDENTIFIERS)
-		{
-			result = command_failed_invalid_identifier;
-			report_invalid_command_identifier(header->identifier);
-			goto buffer_deref_jmp;
+			header_missing_details_t details =
+				{
+					.receivedSize = currentBuffer.size,
+					.requiredSize = sizeof(command_header_t),
+				};
+
+			report_system_response(currentBuffer.data, command_failed_missing_header, &details, sizeof(details));
+			continue;
 		}
 		else
 		{
-			uint32_t commandSize = command_table[header->identifier].commandSize;
-			if (commandSize != currentBuffer.size)
+			if (header->identifier > NUMBER_OF_COMMAND_IDENTIFIERS)
 			{
-				result = command_failed_incorrect_parameter_size;
-				report_command_size_mismatch(header->identifier, command_table[header->identifier].commandSize, currentBuffer.size);
-				goto buffer_deref_jmp;
+				invalid_command_identifier_details_t details =
+					{
+						header->identifier,
+					};
+
+				report_system_response(currentBuffer.data, command_failed_invalid_identifier, &details, sizeof(details));
+
+				continue;
+			}
+			else
+			{
+				uint32_t commandSize = command_table[header->identifier].commandSize;
+				if (commandSize != currentBuffer.size)
+				{
+					incorrect_parameter_size_details_t details =
+						{
+							.receivedSize = currentBuffer.size,
+							.requiredSize = commandSize,
+						};
+
+					report_system_response(currentBuffer.data, command_failed_incorrect_parameter_size, &details, sizeof(details));
+					continue;
+				}
 			}
 		}
 
