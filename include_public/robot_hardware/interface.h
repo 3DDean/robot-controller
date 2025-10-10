@@ -1,7 +1,11 @@
 #ifndef ROBOT_HARDWARE_INTERFACE_INCLUDE
 #define ROBOT_HARDWARE_INTERFACE_INCLUDE
 #include <stdint.h>
+
 typedef uint8_t motor_identifier;
+
+typedef uint8_t modulation_method_t;
+typedef uint8_t motion_method_t;
 
 typedef uint8_t feedback_controller_enum_t;
 typedef uint32_t time32_us_t;
@@ -97,6 +101,16 @@ typedef struct motor_state_packed
 	int32_t odometry;
 } motor_state_packed;
 
+typedef struct motor_command_packed motor_command_packed_t;
+
+struct motion_config_packed
+{
+	modulation_method_t modulationMethod;
+	motion_method_t motionMethod;
+};
+
+typedef struct motion_config_packed motion_config_packed_t;
+
 #pragma pack()
 
 /**
@@ -107,6 +121,7 @@ typedef enum command_identifier_enum
 {
 	ARM_MOTOR_COMMAND_USB = 0,
 	DISARM_MOTOR_COMMAND_USB,
+	GET_MOTOR_STATE_COMMAND_USB,
 	SET_MOTION_CONTROL_METHOD_COMMAND_USB,
 	SET_MODULATION_METHOD_MOTOR_USB,
 	GET_MOTOR_CONTROL_CONFIG_USB,

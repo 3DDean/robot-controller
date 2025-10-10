@@ -1,25 +1,14 @@
 #pragma once
 #include "libusb.hpp"
-
-typedef enum command_identifier_enum
-{
-	ARM_MOTOR_COMMAND = 0,
-	DISARM_MOTOR_COMMAND,
-	SET_MOTION_CONTROL_METHOD_COMMAND,
-	SET_MODULATION_METHOD_MOTOR,
-
-	// Possible errors, motor's not armed, control state not set to velocity control
-	SET_VELOCITY_COMMAND,
-	NUMBER_OF_COMMAND_IDENTIFIERS
-} command_identifier_t;
+#include <cstring>
 
 #define ARM_MOTOR_COMMAND				  0
 #define DISARM_MOTOR_COMMAND			  1
-#define SET_MOTION_CONTROL_METHOD_COMMAND 2
-#define SET_MODULATION_METHOD_MOTOR		  3
-
+#define SET_MOTION_CONTROL_METHOD_COMMAND 3
+#define SET_MODULATION_METHOD_MOTOR		  4
+#define GET_MOTOR_CONTROL_CONFIG
 // Possible errors, motor's not armed, control state not set to velocity control
-#define SET_VELOCITY_COMMAND 4
+#define SET_VELOCITY_COMMAND 6
 #pragma pack(1)
 template <typename... T>
 struct motor_hardware_command;
@@ -75,11 +64,11 @@ struct command_response
 	uint8_t buffer[64];
 };
 
-enum motor_hardware_result
+enum motor_hardware_result : int
 {
 	command_result_good = 0,
-	command_transfer_failed = -1,
-	command_no_response_received = -2
+	command_transfer_failed = (uint8_t)-1,
+	command_no_response_received = (uint8_t)-2
 };
 
 /**
@@ -115,7 +104,7 @@ struct motor_hardware
 
 		if (response.received == 0)
 			return command_no_response_received;
-		return -1;
+		return response.buffer[1];
 	}
 
 	int disarm_motor()
@@ -127,7 +116,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[0];
+		return response.buffer[1];
 	}
 
 	int set_motion_control_method(uint8_t motionMethod)
@@ -139,7 +128,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[0];
+		return response.buffer[1];
 	}
 
 	int set_modulation_method(uint8_t motionMethod)
@@ -151,7 +140,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[0];
+		return response.buffer[1];
 	}
 
 	int set_velocity(float linear, float rotational)
@@ -164,9 +153,9 @@ struct motor_hardware
 			return command_transfer_failed;
 
 		if (response.received == 0)
-			return command_no_response_received;
+			return (int)command_no_response_received;
 
-		return response.buffer[0];
+		return response.buffer[1];
 	}
 
 	template <typename... T>
@@ -174,10 +163,11 @@ struct motor_hardware
 	{
 		motor_hardware_command<T...> command(commandID, args...);
 		command_response response;
+		std::memset(response.buffer, 0, sizeof(response.buffer));
 
-		deviceHandle.bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), &response.transferred, 100);
+		deviceHandle.bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), &response.transferred, 50);
 		if (response.transferred)
-			deviceHandle.bulk_transfer(0x81, &(response.buffer[0]), sizeof(response.buffer), &response.received, 50);
+			deviceHandle.bulk_transfer(0x81, &(response.buffer[0]), sizeof(response.buffer), &response.received, 200);
 
 		return std::move(response);
 		// deviceHandle.bulk_transfer(0x01, );

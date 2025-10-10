@@ -4,23 +4,25 @@
 #include <stdint.h>
 #include "robot_hardware/interface.h"
 
-int arm_motor_command(uint64_t timeout);
-int disarm_motor_command(uint64_t timeout);
+typedef void (*motor_command_callback_func)(uint8_t *response, uint32_t size, void* userData);
 
-int set_motion_control_method_motor_command(uint8_t motionMethod, uint64_t timeout);
-int set_modulation_method_motor_command(uint8_t modulationMethod, uint64_t timeout);
+int arm_motor_command(uint64_t timeout, motor_command_callback_func callback, void* userData);
+int disarm_motor_command(uint64_t timeout, motor_command_callback_func callback, void* userData);
+
+int set_motion_control_method_motor_command(uint8_t motionMethod, uint64_t timeout, motor_command_callback_func callback, void* userData);
+int set_modulation_method_motor_command(uint8_t modulationMethod, uint64_t timeout, motor_command_callback_func callback, void* userData);
 
 // Make sure motors are in veloicty mode
-int set_motor_velocities(float *velocity, uint64_t timeout);
+int set_motor_velocities(float *velocity, uint64_t timeout, motor_command_callback_func callback, void* userData);
 
-int get_motor_control_config(uint64_t timeout);
+int get_motor_control_config(uint64_t timeout, motor_command_callback_func callback, void* userData);
 
-int get_motor_error(uint8_t motorID, uint64_t timeout);
-int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t, uint64_t timeout);
-int set_motor_pid_parameters(uint8_t motorID, set_feedback_controller_parameters parameters, uint64_t timeout);
-int start_measuring_pid_metrics(uint8_t motorID, pid_metrics_test_arguments, uint64_t timeout);
-int stop_measuring_pid_metrics(uint8_t motorID, uint64_t timeout);
-int get_measured_pid_metrics(uint8_t motorID, uint64_t timeout);
+int get_motor_error(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void* userData);
+int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t, uint64_t timeout, motor_command_callback_func callback, void* userData);
+int set_motor_pid_parameters(uint8_t motorID, set_feedback_controller_parameters parameters, uint64_t timeout, motor_command_callback_func callback, void* userData);
+int start_measuring_pid_metrics(uint8_t motorID, pid_metrics_test_arguments, uint64_t timeout, motor_command_callback_func callback, void* userData);
+int stop_measuring_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void* userData);
+int get_measured_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void* userData);
 
 void motor_driver_init();
 void motor_driver_task();
