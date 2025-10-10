@@ -2,13 +2,30 @@
 #include "libusb.hpp"
 #include <cstring>
 
-#define ARM_MOTOR_COMMAND				  0
-#define DISARM_MOTOR_COMMAND			  1
-#define SET_MOTION_CONTROL_METHOD_COMMAND 3
-#define SET_MODULATION_METHOD_MOTOR		  4
-#define GET_MOTOR_CONTROL_CONFIG
-// Possible errors, motor's not armed, control state not set to velocity control
-#define SET_VELOCITY_COMMAND 6
+/**
+ * @brief COMMAND_IDENTIFIERS
+ * 
+ */
+typedef enum command_identifier_enum
+{
+	ARM_MOTOR_COMMAND_USB = 0x20,
+	DISARM_MOTOR_COMMAND_USB = 0x21,
+	GET_MOTOR_STATE_COMMAND_USB = 0x22,
+	SET_MOTION_CONTROL_METHOD_COMMAND_USB = 0x23,
+	SET_MODULATION_METHOD_MOTOR_USB = 0x24,
+	GET_MOTOR_CONTROL_CONFIG_USB = 0x25,
+
+	SET_VELOCITY_COMMAND_USB = 0x26,
+	GET_MOTOR_ERROR_COMMAND_USB = 0x27,
+	GET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x28,
+	SET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x29,
+	START_MEASURING_PID_METRICS_COMMAND_USB = 0x2A,
+	STOP_MEASURING_PID_METRICS_COMMAND_USB = 0x2B,
+	GET_MEASURED_PID_METRICS_COMMAND_USB = 0x2C,
+
+	NUMBER_OF_COMMAND_IDENTIFIERS
+} command_identifier_t;
+
 #pragma pack(1)
 template <typename... T>
 struct motor_hardware_command;
@@ -97,7 +114,7 @@ struct motor_hardware
 
 	int arm_motor()
 	{
-		command_response response = send_command(ARM_MOTOR_COMMAND);
+		command_response response = send_command(ARM_MOTOR_COMMAND_USB);
 
 		if (response.transferred == 0)
 			return command_transfer_failed;
@@ -109,7 +126,7 @@ struct motor_hardware
 
 	int disarm_motor()
 	{
-		command_response response = send_command(DISARM_MOTOR_COMMAND);
+		command_response response = send_command(DISARM_MOTOR_COMMAND_USB);
 		if (response.transferred == 0)
 			return command_transfer_failed;
 
@@ -121,7 +138,7 @@ struct motor_hardware
 
 	int set_motion_control_method(uint8_t motionMethod)
 	{
-		command_response response = send_command(SET_MOTION_CONTROL_METHOD_COMMAND, motionMethod);
+		command_response response = send_command(SET_MOTION_CONTROL_METHOD_COMMAND_USB, motionMethod);
 		if (response.transferred == 0)
 			return command_transfer_failed;
 
@@ -133,7 +150,7 @@ struct motor_hardware
 
 	int set_modulation_method(uint8_t motionMethod)
 	{
-		command_response response = send_command(SET_MOTION_CONTROL_METHOD_COMMAND, motionMethod);
+		command_response response = send_command(SET_MOTION_CONTROL_METHOD_COMMAND_USB, motionMethod);
 		if (response.transferred == 0)
 			return command_transfer_failed;
 
@@ -145,7 +162,7 @@ struct motor_hardware
 
 	int set_velocity(float linear, float rotational)
 	{
-		command_response response = send_command(SET_VELOCITY_COMMAND, set_velocity_params_t{
+		command_response response = send_command(SET_VELOCITY_COMMAND_USB, set_velocity_params_t{
 																		   {linear, 0, 0},
 																		   {0, 0, rotational}});
 

@@ -140,7 +140,9 @@ void primary_system_interface_task()
 		}
 		else
 		{
-			if (header->identifier > NUMBER_OF_COMMAND_IDENTIFIERS)
+			uint8_t commandTableIndex = GET_COMMAND_TABLE_INDEX(header->identifier);
+
+			if (commandTableIndex > GET_COMMAND_TABLE_INDEX(NUMBER_OF_COMMAND_IDENTIFIERS))
 			{
 				invalid_command_identifier_details_t details =
 					{
@@ -153,7 +155,7 @@ void primary_system_interface_task()
 			}
 			else
 			{
-				uint32_t commandSize = command_table[header->identifier].commandSize;
+				uint32_t commandSize = command_table[commandTableIndex].commandSize;
 				if (commandSize != currentBuffer.size)
 				{
 					incorrect_packet_size_details_t details =
