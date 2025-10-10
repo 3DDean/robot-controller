@@ -17,7 +17,7 @@ void submit_usb_buffer(uint8_t address, uint8_t *data, uint32_t size)
 
 	uint8_t index = tu_edpt_number(address) - 1;
 	assert(tu_edpt_dir(address) == TUSB_DIR_IN);
-	assert(outboundEndpointBuffers[index]);
+	assert(!outboundEndpointBuffers[index]);
 
 	usbd_edpt_xfer(0, address, data, size);
 	outboundEndpointBuffers[index] = data;
