@@ -195,6 +195,23 @@ struct multi_motor_command_tracker
 
 typedef struct multi_motor_command_tracker multi_motor_command_tracker_t;
 
+#pragma pack(1)
+
+typedef struct motion_config_packed motion_config_packet_t;
+
+union motor_response_structures {
+	motion_config_packed_t motionConfig;
+
+	set_feedback_controller_parameters getMotorPid;
+
+	pid_performance_metrics_packed getPidPreformanceMetrics;
+	motor_state_packed motorState;
+};
+
+typedef union motor_response_structures motor_response_structures_t;
+
+#pragma pack()
+
 uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
 
 struct motor_driver motorDrivers[MOTOR_COUNT];
@@ -203,6 +220,8 @@ uint32_t loopCount;
 uint32_t packetErrorCOunt = 0;
 
 multi_motor_command_tracker_t multiMotorCommandTracker;
+
+uint8_t multi_motor_command_max_data = 8;
 
 void init_multi_motor_command_tracker()
 {
@@ -548,22 +567,6 @@ void report_motor_specific_command(motor_driver_t *const motor, void *args, uint
 {
 }
 
-#pragma pack(1)
-
-typedef struct motion_config_packed motion_config_packet_t;
-
-union motor_response_structures {
-	motion_config_packed_t motionConfig;
-
-	set_feedback_controller_parameters getMotorPid;
-
-	pid_performance_metrics_packed getPidPreformanceMetrics;
-	motor_state_packed motorState;
-};
-
-typedef union motor_response_structures motor_response_structures_t;
-
-#pragma pack()
 /**
  * @brief Process a the response packet
  *
@@ -1264,8 +1267,6 @@ void motor_single_command_callback(motor_driver_t *const driver, uint8_t state, 
 
 	details.callback(buffer, size + 3, details.userData);
 }
-
-uint8_t multi_motor_command_max_data = 8;
 
 void motor_all_command_callback(motor_driver_t *const driver, uint8_t state, void *args, uint32_t size)
 {
