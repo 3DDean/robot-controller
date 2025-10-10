@@ -1,9 +1,7 @@
 #ifndef BUFFER_INCLUDE
 #define BUFFER_INCLUDE
 #include <stdint.h>
-
-#define BUFFER_MAX_SIZE 64
-#define BUFFER_COUNT		   16
+#include "system_config.h"
 
 typedef struct buffer_t
 {

@@ -1,6 +1,10 @@
 #ifndef SYSTEM_CONFIG_INCLUDE
 #define SYSTEM_CONFIG_INCLUDE
 
+#define BUFFER_MAX_SIZE 64
+
+#define BUFFER_COUNT 16
+
 // Number of motors on the system
 #define MOTOR_COUNT 2
 
