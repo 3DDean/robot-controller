@@ -23,7 +23,7 @@ void primary_system_interface_submit_usb_buffer(struct buffer_t cmdBuff)
 	FIFO_WRITE(psiCommandBuffer, cmdBuff)
 }
 
-#define HARDWARE_CONTROLLER_RESPONSE_DETAILS_MAX_SIZE (BUFFER_SIZE - sizeof(hardware_controller_response_header_t))
+#define HARDWARE_CONTROLLER_RESPONSE_DETAILS_MAX_SIZE (BUFFER_MAX_SIZE - sizeof(hardware_controller_response_header_t))
 
 void report_system_response(uint8_t *buffer, uint8_t result, void *args, uint8_t size)
 {
