@@ -397,7 +397,7 @@ void read_buffer(motor_driver_t *const motor)
 
 			if (motor->readRemaining > 60)
 			{
-				motor_response_finished(motor, command_failed_incorrect_parameter_size, &readChar, sizeof(readChar));
+				motor_response_finished(motor, command_failed_incorrect_packet_size, &readChar, sizeof(readChar));
 
 				motor->lastIndex = index;
 				return;

@@ -143,13 +143,13 @@ struct invalid_command_identifier_details
 
 typedef struct invalid_command_identifier_details invalid_command_identifier_details_t;
 
-struct incorrect_parameter_size_details
+struct incorrect_packet_size_details
 {
 	uint8_t receivedSize;
 	uint8_t requiredSize;
 };
 
-typedef struct incorrect_parameter_size_details incorrect_parameter_size_details_t;
+typedef struct incorrect_packet_size_details incorrect_packet_size_details_t;
 
 #pragma pack()
 
@@ -195,7 +195,7 @@ typedef enum command_result
 
 	command_failed_missing_header,
 	command_failed_invalid_identifier,
-	command_failed_incorrect_parameter_size,
+	command_failed_incorrect_packet_size,
 
 	// Indicates a mismatch between
 	command_failed_command_id_mismatch,

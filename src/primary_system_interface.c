@@ -156,13 +156,13 @@ void primary_system_interface_task()
 				uint32_t commandSize = command_table[header->identifier].commandSize;
 				if (commandSize != currentBuffer.size)
 				{
-					incorrect_parameter_size_details_t details =
+					incorrect_packet_size_details_t details =
 						{
 							.receivedSize = currentBuffer.size,
 							.requiredSize = commandSize,
 						};
 
-					report_system_response(currentBuffer.data, command_failed_incorrect_parameter_size, &details, sizeof(details));
+					report_system_response(currentBuffer.data, command_failed_incorrect_packet_size, &details, sizeof(details));
 					continue;
 				}
 			}
