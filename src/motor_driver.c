@@ -51,6 +51,9 @@ Motor state tracks
 
 #define MOTOR_ARM_STATE_MASK 0x1
 
+#define MOTOR_HEADER_SIZE 2
+#define MAX_MOTOR_RESPONSE_SIZE (MOTOR_RECEIVING_BUFFER_SIZE - MOTOR_HEADER_SIZE)
+
 /**
  * @brief Internal enum for tracking response state
  *
@@ -395,7 +398,7 @@ void read_buffer(motor_driver_t *const motor)
 		case waiting_for_response_size: {
 			motor->readRemaining = readChar + sizeof(motor_checksum_t);
 
-			if (motor->readRemaining > 60)
+			if (motor->readRemaining > MAX_MOTOR_RESPONSE_SIZE)
 			{
 				motor_response_finished(motor, command_failed_motor_response_read_would_overflow, &readChar, sizeof(readChar));
 
