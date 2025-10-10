@@ -35,7 +35,7 @@ uint8_t *get_endpoint_out_buffer(uint8_t rhport, uint8_t address)
 bool set_endpoint_out_buffer(uint8_t rhport, uint8_t address, uint8_t *ptr)
 {
 	uint8_t index = tu_edpt_number(address) - 1;
-	if (usbd_edpt_xfer(rhport, address, ptr, PACKET_MAX_BUFFER_SIZE))
+	if (usbd_edpt_xfer(rhport, address, ptr, BUFFER_MAX_SIZE))
 	{
 		endpointBuffers[index] = ptr;
 		return true;

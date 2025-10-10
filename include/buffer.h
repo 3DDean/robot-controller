@@ -2,7 +2,7 @@
 #define BUFFER_INCLUDE
 #include <stdint.h>
 
-#define PACKET_MAX_BUFFER_SIZE 64
+#define BUFFER_MAX_SIZE 64
 #define BUFFER_COUNT		   16
 
 typedef struct buffer_t

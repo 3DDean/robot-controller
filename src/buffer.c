@@ -3,8 +3,8 @@
 #include "fifo_buffer.h"
 
 uint8_t referenceCounter[BUFFER_COUNT];
-uint8_t buffers[BUFFER_COUNT][PACKET_MAX_BUFFER_SIZE];
-const uint8_t *bufferEnd = buffers[BUFFER_COUNT - 1] + PACKET_MAX_BUFFER_SIZE;
+uint8_t buffers[BUFFER_COUNT][BUFFER_MAX_SIZE];
+const uint8_t *bufferEnd = buffers[BUFFER_COUNT - 1] + BUFFER_MAX_SIZE;
 
 uint8_t *usbBuffer[BUFFER_COUNT];
 
@@ -34,7 +34,7 @@ void ref_buffer(uint8_t *ptr)
 	assert(buffers[0] <= ptr && ptr < bufferEnd);
 
 	uint32_t size = ptr - buffers[0];
-	uint32_t bufferIndex = size / PACKET_MAX_BUFFER_SIZE;
+	uint32_t bufferIndex = size / BUFFER_MAX_SIZE;
 	referenceCounter[bufferIndex]++;
 }
 
@@ -42,7 +42,7 @@ void deref_buffer(uint8_t *ptr)
 {
 	assert(buffers[0] <= ptr && ptr < bufferEnd);
 	uint32_t size = ptr - buffers[0];
-	uint32_t bufferIndex = size / PACKET_MAX_BUFFER_SIZE;
+	uint32_t bufferIndex = size / BUFFER_MAX_SIZE;
 
 	if (--referenceCounter[bufferIndex] == 0)
 	{
