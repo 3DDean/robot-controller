@@ -116,6 +116,8 @@ void primary_system_interface_task()
 	uint32_t timeout = 100;
 
 	uint64_t time = powman_timer_get_ms();
+	uint64_t timeoutTime = time + timeout;
+
 	while (fifo_has_data(&psiCommandBuffer))
 	{
 		struct buffer_t currentBuffer;
@@ -176,25 +178,25 @@ void primary_system_interface_task()
 		switch (header->identifier)
 		{
 		case ARM_MOTOR_COMMAND_USB:
-			result = arm_motor_command(time + timeout, callback, userData);
+			result = arm_motor_command(timeoutTime, callback, userData);
 			systemInterface.locomotionArmed = 1;
 			break;
 		case DISARM_MOTOR_COMMAND_USB:
-			result = disarm_motor_command(time + timeout, callback, userData);
+			result = disarm_motor_command(timeoutTime, callback, userData);
 			systemInterface.locomotionArmed = 0;
 			break;
 		case SET_MOTION_CONTROL_METHOD_COMMAND_USB: {
 			uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
-			result = set_motion_control_method_motor_command(*motionControl, time + timeout, callback, userData);
+			result = set_motion_control_method_motor_command(*motionControl, timeoutTime, callback, userData);
 		}
 		break;
 		case SET_MODULATION_METHOD_MOTOR_USB: {
 			uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
-			result = set_modulation_method_motor_command(*motionControl, time + timeout, callback, userData);
+			result = set_modulation_method_motor_command(*motionControl, timeoutTime, callback, userData);
 		}
 		break;
 		case GET_MOTOR_CONTROL_CONFIG_USB: {
-			result = get_motor_control_config(time + timeout, callback, userData);
+			result = get_motor_control_config(timeoutTime, callback, userData);
 			break;
 		}
 			// Possible errors, motor's not armed, control state not set to velocity control
@@ -213,42 +215,42 @@ void primary_system_interface_task()
 					(linearVelocity - rotationalAdjustment) / systemInterface.wheelCircumference,
 					-(linearVelocity + rotationalAdjustment) / systemInterface.wheelCircumference};
 
-			result = set_motor_velocities(velocities, time + timeout, callback, userData);
+			result = set_motor_velocities(velocities, timeoutTime, callback, userData);
 		}
 		break;
 		case GET_MOTOR_ERROR_COMMAND_USB: {
 			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
 			result = command_failed_not_implemented;
-			// result = get_motor_error(*motorID, time + timeout, callback, userData);
+			// result = get_motor_error(*motorID, timeoutTime, callback, userData);
 			break;
 		}
 		case GET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
 			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
 			feedback_controller_enum_t *parameters = READ_BUFFER(&itt, uint8_t);
-			result = get_motor_pid_parameters(*motorID, *parameters, time + timeout, callback, userData);
+			result = get_motor_pid_parameters(*motorID, *parameters, timeoutTime, callback, userData);
 			break;
 		}
 
 		case SET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
 			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
 			set_feedback_controller_parameters *parameters = READ_BUFFER(&itt, set_feedback_controller_parameters);
-			result = set_motor_pid_parameters(*motorID, *parameters, time + timeout, callback, userData);
+			result = set_motor_pid_parameters(*motorID, *parameters, timeoutTime, callback, userData);
 			break;
 		}
 		case START_MEASURING_PID_METRICS_COMMAND_USB: {
-			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+			uint8_t motorID = *READ_BUFFER(&itt, uint8_t);
 			pid_metrics_test_arguments *parameters = READ_BUFFER(&itt, pid_metrics_test_arguments);
-			result = start_measuring_pid_metrics(*motorID, *parameters, time + timeout, callback, userData);
+			result = start_measuring_pid_metrics(motorID, *parameters, timeoutTime, callback, userData);
 			break;
 		}
 		case STOP_MEASURING_PID_METRICS_COMMAND_USB: {
 			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			result = stop_measuring_pid_metrics(*motorID, time + timeout, callback, userData);
+			result = stop_measuring_pid_metrics(*motorID, timeoutTime, callback, userData);
 			break;
 		}
 		case GET_MEASURED_PID_METRICS_COMMAND_USB: {
 			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			result = get_measured_pid_metrics(*motorID, time + timeout, callback, userData);
+			result = get_measured_pid_metrics(*motorID, timeoutTime, callback, userData);
 			break;
 		}
 
@@ -275,7 +277,7 @@ void primary_system_interface_task()
 		if (systemInterface.locomotionArmed)
 		{
 			systemInterface.locomotionArmed = 0;
-			disarm_motor_command(time + timeout, process_internally_issued_motor_command_response, NULL);
+			disarm_motor_command(timeoutTime, process_internally_issued_motor_command_response, NULL);
 		}
 	}
 }
