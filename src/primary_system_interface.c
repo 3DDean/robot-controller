@@ -44,27 +44,6 @@ void report_system_response(uint8_t *buffer, uint8_t result, void *args, uint8_t
 	return;
 }
 
-typedef struct buffer_iterator
-{
-	uint8_t *itt;
-	const uint8_t *end;
-} buffer_iterator_t;
-
-#define BUFFER_ITERATOR_INIT(buffer) {buffer.data, buffer.data + buffer.size};
-
-uint8_t *buffer_iterator_read(buffer_iterator_t *iterator, uint32_t amount)
-{
-	uint8_t *itt = iterator->itt;
-	uint8_t *next = iterator->itt + amount;
-
-	if (next > iterator->end)
-		return 0;
-
-	iterator->itt = next;
-	return itt;
-}
-
-#define READ_BUFFER(iteratorPtr, type) (type *)buffer_iterator_read(iteratorPtr, sizeof(type))
 
 typedef struct
 {
