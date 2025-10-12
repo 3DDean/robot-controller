@@ -5,9 +5,9 @@
 #include "fifo_buffer.h"
 #include "hardware/powman.h"
 #include "motor_driver.h"
+#include "system_config.h"
 #include "usb_common.h"
 #include "usb_driver.h"
-#include "system_config.h"
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
 
@@ -43,7 +43,6 @@ void report_system_response(uint8_t *buffer, uint8_t result, void *args, uint8_t
 
 	return;
 }
-
 
 typedef struct
 {
