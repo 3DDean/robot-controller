@@ -105,7 +105,7 @@ void primary_system_interface_task()
 
 		command_header_t *header = READ_BUFFER(&itt, command_header_t);
 
-		int result = 0;
+		int result = command_failed_result_not_set;
 
 		if (currentBuffer.size < sizeof(command_header_t))
 		{
@@ -251,6 +251,7 @@ void primary_system_interface_task()
 		}
 
 		default:
+			result = command_failed_unknown_command;
 			// Unknown command
 			break;
 		}

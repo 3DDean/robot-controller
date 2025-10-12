@@ -243,6 +243,8 @@ typedef enum command_result
 
 	command_failed_timeout,
 	command_failed_not_implemented,
+	command_failed_unknown_command,
+	command_failed_result_not_set,
 
 	command_failed_motor_response_read_would_overflow,
 } command_result_t;
