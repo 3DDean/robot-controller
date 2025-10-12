@@ -9,6 +9,6 @@ list(TRANSFORM SOURCE_FILES PREPEND src/)
 
 add_executable(hardware_controller_linux_driver ${SOURCE_FILES})
 
-target_include_directories(hardware_controller_linux_driver PRIVATE include)
+target_include_directories(hardware_controller_linux_driver PRIVATE include	../include_public)
 
 target_link_libraries(hardware_controller_linux_driver usb-1.0)

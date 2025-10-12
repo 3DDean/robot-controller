@@ -1,30 +1,7 @@
 #pragma once
 #include "libusb.hpp"
 #include <cstring>
-
-/**
- * @brief COMMAND_IDENTIFIERS
- * 
- */
-typedef enum command_identifier_enum
-{
-	ARM_MOTOR_COMMAND_USB = 0x20,
-	DISARM_MOTOR_COMMAND_USB = 0x21,
-	GET_MOTOR_STATE_COMMAND_USB = 0x22,
-	SET_MOTION_CONTROL_METHOD_COMMAND_USB = 0x23,
-	SET_MODULATION_METHOD_MOTOR_USB = 0x24,
-	GET_MOTOR_CONTROL_CONFIG_USB = 0x25,
-
-	SET_VELOCITY_COMMAND_USB = 0x26,
-	GET_MOTOR_ERROR_COMMAND_USB = 0x27,
-	GET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x28,
-	SET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x29,
-	START_MEASURING_PID_METRICS_COMMAND_USB = 0x2A,
-	STOP_MEASURING_PID_METRICS_COMMAND_USB = 0x2B,
-	GET_MEASURED_PID_METRICS_COMMAND_USB = 0x2C,
-
-	NUMBER_OF_COMMAND_IDENTIFIERS
-} command_identifier_t;
+#include "robot_hardware/interface.h"
 
 #pragma pack(1)
 template <typename... T>
@@ -59,19 +36,6 @@ struct motor_hardware_command<T>
 template <typename T>
 motor_hardware_command(uint32_t, T) -> motor_hardware_command<T>;
 
-typedef struct vec3f
-{
-	float x;
-	float y;
-	float z;
-} vec3f_t;
-
-typedef struct set_velocity_params
-{
-	vec3f_t linearVelocity;
-	vec3f_t rotationalVelocity;
-} set_velocity_params_t;
-
 #pragma pack()
 
 struct command_response
@@ -87,17 +51,6 @@ enum motor_hardware_result : int
 	command_transfer_failed = (uint8_t)-1,
 	command_no_response_received = (uint8_t)-2
 };
-
-/**
- * @brief Enum for motor motion control method
- *
- */
-typedef enum
-{
-	torque_motor_control_motion_control_method = 0,
-	angle_motor_control_motion_control_method = 1,
-	velocity_motor_control_motion_control_method = 2,
-} motor_control_motion_control_method_enum;
 
 struct motor_hardware
 {
