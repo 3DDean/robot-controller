@@ -12,6 +12,9 @@ typedef uint32_t time32_us_t;
 
 typedef uint32_t timestamp_ms_t;
 typedef uint32_t identifier_t;
+
+typedef uint8_t motor_timeout_behavior_t;
+
 #pragma pack(1)
 
 typedef struct command_header
@@ -103,6 +106,26 @@ typedef struct set_velocity_params
 	vec3f_t rotationalVelocity;
 } set_velocity_params_t;
 
+struct motor_heartbeat_config_packed
+{
+	// How many times to try before giving up
+	uint8_t retries;
+	// How often to send a heartbeat command
+	uint16_t periodMS;
+	// How long to wait before marking declaring a timeout
+	uint16_t timeoutMS;
+};
+
+typedef struct motor_heartbeat_config_packed motor_heartbeat_config_packed_t ;
+
+struct motor_timeout_config
+{
+	motor_timeout_behavior_t behavior;
+	uint16_t periodMS;
+};
+
+typedef struct motor_timeout_config motor_timeout_config_t;
+
 /**
  * @brief Type corrected
  *
@@ -184,6 +207,12 @@ typedef enum command_identifier_enum
 	STOP_MEASURING_PID_METRICS_COMMAND_USB = 0x2B,
 	GET_MEASURED_PID_METRICS_COMMAND_USB = 0x2C,
 
+	GET_MOTOR_HEARTBEAT_CONFIG_USB = 0x2D,
+	SET_MOTOR_HEARTBEAT_CONFIG_USB  = 0x2E,
+
+	GET_MOTOR_TIMEOUT_CONFIG_USB = 0x2F,
+	SET_MOTOR_TIMEOUT_CONFIG_USB = 0x30,
+
 	NUMBER_OF_COMMAND_IDENTIFIERS
 } command_identifier_t;
 
@@ -228,5 +257,13 @@ typedef enum
 	angle_motor_control_motion_control_method,
 	velocity_motor_control_motion_control_method,
 } motor_control_motion_control_method_enum;
+
+typedef enum timeout_behavior_enum
+{
+	disarm_motor_on_timeout = 0x0,
+	stop_motor_on_timeout = 0x1,
+	break_motor_on_timeout = 0x2,
+	timeout_behavior_enum_count = 0x3,
+} timeout_behavior_enum;
 
 #endif

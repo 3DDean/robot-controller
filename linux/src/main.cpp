@@ -76,6 +76,24 @@ int main(void)
 	{
 		motor_hardware motorHardware(std::move(deviceHandle));
 
+		if (int result = motorHardware.set_motor_heartbeat_config(3, 150, 50); result != 0)
+		{
+			std::cout << "Failed to set motor heartbeat " << result << "\n";
+		}
+		else
+		{
+			std::cout << "Successfully set motor heartbeat\n";
+		}
+
+		if(int result = motorHardware.set_motor_timeout_config(0,	250); result != 0)
+		{
+			std::cout << "Failed to set motor timeout " << result << "\n";
+		}
+		else
+		{
+			std::cout << "Successfully set motor timeout\n";
+		}
+
 		if (int result = motorHardware.set_motion_control_method(velocity_motor_control_motion_control_method); result != 0)
 		{
 			std::cout << "Failed to set motion control method " << result << "\n";

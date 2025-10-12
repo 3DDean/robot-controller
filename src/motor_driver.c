@@ -36,21 +36,30 @@ Motor state tracks
 #define MULTI_MOTOR_BUFFER_MASK (MULTI_MOTOR_BUFFER_SIZE - 1)
 
 // Motor Firmware commands
-#define MOTOR_COMMAND_GROUP (2 << 5)
+#define MOTOR_COMMAND_GROUP_OFFSET 5
 
-#define ARM_MOTOR_COMMAND					   (MOTOR_COMMAND_GROUP | 0)
-#define DISARM_MOTOR_COMMAND				   (MOTOR_COMMAND_GROUP | 1)
-#define GET_MOTOR_STATE_COMMAND				   (MOTOR_COMMAND_GROUP | 2)
-#define GET_MOTOR_CONTROL_CONFIG_COMMAND	   (MOTOR_COMMAND_GROUP | 3)
-#define SET_MODULATION_METHOD_MOTOR_COMMAND	   (MOTOR_COMMAND_GROUP | 4)
-#define SET_MOTION_METHOD_MOTOR_COMMAND		   (MOTOR_COMMAND_GROUP | 5)
-#define SET_MOTOR_MOTION_TARGET_COMMAND		   (MOTOR_COMMAND_GROUP | 6)
-#define GET_MOTOR_ERROR_COMMAND				   (MOTOR_COMMAND_GROUP | 7)
-#define GET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_COMMAND_GROUP | 8)
-#define SET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_COMMAND_GROUP | 9)
-#define START_MEASURING_PID_METRICS_COMMAND	   (MOTOR_COMMAND_GROUP | 10)
-#define STOP_MEASURING_PID_METRICS_COMMAND	   (MOTOR_COMMAND_GROUP | 11)
-#define GET_MOTOR_MEASURED_PID_METRICS_COMMAND (MOTOR_COMMAND_GROUP | 12)
+#define MOTOR_SYSTEM_COMMAND_GROUP		  (0 << MOTOR_COMMAND_GROUP_OFFSET)
+#define MOTOR_COMMUNICATION_COMMAND_GROUP (1 << MOTOR_COMMAND_GROUP_OFFSET)
+#define MOTOR_MOTOR_COMMAND_GROUP		  (2 << MOTOR_COMMAND_GROUP_OFFSET)
+#define MOTOR_PERIPHERAL_COMMAND_GROUP	  (3 << MOTOR_COMMAND_GROUP_OFFSET)
+
+#define ARM_MOTOR_COMMAND					   (MOTOR_MOTOR_COMMAND_GROUP | 0)
+#define DISARM_MOTOR_COMMAND				   (MOTOR_MOTOR_COMMAND_GROUP | 1)
+#define GET_MOTOR_STATE_COMMAND				   (MOTOR_MOTOR_COMMAND_GROUP | 2)
+#define GET_MOTOR_CONTROL_CONFIG_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 3)
+#define SET_MODULATION_METHOD_MOTOR_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 4)
+#define SET_MOTION_METHOD_MOTOR_COMMAND		   (MOTOR_MOTOR_COMMAND_GROUP | 5)
+#define SET_MOTOR_MOTION_TARGET_COMMAND		   (MOTOR_MOTOR_COMMAND_GROUP | 6)
+#define GET_MOTOR_ERROR_COMMAND				   (MOTOR_MOTOR_COMMAND_GROUP | 7)
+#define GET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 8)
+#define SET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 9)
+#define START_MEASURING_PID_METRICS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 10)
+#define STOP_MEASURING_PID_METRICS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 11)
+#define GET_MOTOR_MEASURED_PID_METRICS_COMMAND (MOTOR_MOTOR_COMMAND_GROUP | 12)
+
+#define MOTOR_KEEPALIVE_COMMAND	 (MOTOR_COMMUNICATION_COMMAND_GROUP | 0)
+#define GET_MOTOR_TIMEOUT_CONFIG (MOTOR_COMMUNICATION_COMMAND_GROUP | 1)
+#define SET_MOTOR_TIMEOUT_CONFIG (MOTOR_COMMUNICATION_COMMAND_GROUP | 2)
 
 #define MOTOR_ARM_STATE_MASK 0x1
 
@@ -131,6 +140,18 @@ struct motor_command
 
 typedef struct motor_command motor_command_t;
 
+struct motor_heartbeat_config
+{
+	// How many times to try before giving up
+	uint8_t retries;
+	// How often to send a heartbeat command
+	uint16_t periodMS;
+	// How long to wait before marking declaring a timeout
+	uint16_t timeoutMS;
+};
+
+typedef struct motor_heartbeat_config motor_heartbeat_config_t;
+
 typedef struct motor_driver
 {
 	struct uart_instance *uartInstance;
@@ -150,8 +171,6 @@ typedef struct motor_driver
 	// Number of failed heartbeats in a row
 	uint32_t failedHeartbeats;
 	uint64_t nextHeartbeatTime;
-	uint32_t heartbeatFrequency;
-	uint32_t heartBeatTimeoutTime;
 
 	motor_state motorState;
 
@@ -206,6 +225,7 @@ union motor_response_structures {
 
 	pid_performance_metrics_packed getPidPreformanceMetrics;
 	motor_state_packed motorState;
+	motor_timeout_config_t motorTimeoutConfig;
 };
 
 typedef union motor_response_structures motor_response_structures_t;
@@ -213,6 +233,8 @@ typedef union motor_response_structures motor_response_structures_t;
 #pragma pack()
 
 uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
+
+motor_heartbeat_config_t motorHeartbeat;
 
 struct motor_driver motorDrivers[MOTOR_COUNT];
 
@@ -480,7 +502,6 @@ void init_motor(uint8_t motorId, struct uart_instance *uartInstance)
 	driver->receivingDmaChannel = dma_claim_unused_channel(true);
 	driver->activeCommand.buffer = 0;
 	driver->activeCommand.timeout = 0;
-	driver->heartbeatFrequency = 100;
 	driver->maxRetryCount = 3;
 	// heart_beat heartBeat =
 	// 	{
@@ -499,6 +520,10 @@ void init_motor(uint8_t motorId, struct uart_instance *uartInstance)
 // TODO init
 void motor_driver_init()
 {
+	motorHeartbeat.retries = 3;
+	motorHeartbeat.periodMS = 100;
+	motorHeartbeat.timeoutMS = 20;
+
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
 		init_motor(i, get_uart_instance(i));
@@ -973,6 +998,15 @@ void motor_response_process_command(motor_driver_t *const motor)
 		// TODO implement
 		// response.command = GET_MEASURED_PID_METRICS_COMMAND_USB:
 		break;
+	case GET_MOTOR_TIMEOUT_CONFIG: {
+		motor_timeout_config_t *config = (motor_timeout_config_t *)dataStart;
+		response.motorTimeoutConfig = *config;
+		argumentSize += sizeof(motor_timeout_config_t);
+		break;
+	}
+	case SET_MOTOR_TIMEOUT_CONFIG: {
+		break;
+	}
 	}
 
 	motor_response_finished(motor, 0, &response, argumentSize);
@@ -1051,12 +1085,12 @@ void motor_communication_task(motor_driver_t *motor)
 			}
 			write_packet(buffer, GET_MOTOR_STATE_COMMAND, NULL, 0);
 			uint64_t time = powman_timer_get_ms();
-			motor->nextHeartbeatTime = time + motor->heartbeatFrequency;
+			motor->nextHeartbeatTime = time + motorHeartbeat.periodMS;
 
 			single_motor_command_details_t details = set_single_motor_command_details(
 				motor_heartbeat_callback, motor);
 
-			set_single_motor_command(&motor->activeCommand, buffer, time + motor->heartBeatTimeoutTime, details);
+			set_single_motor_command(&motor->activeCommand, buffer, time + motorHeartbeat.timeoutMS, details);
 
 			loopCount = 0;
 		}
@@ -1318,4 +1352,56 @@ int get_measured_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_ca
 
 	single_motor_queue_command(motor, buffer, timeout, details);
 	return command_ok;
+}
+
+void motor_send_result(uint8_t *buffer, identifier_t command, uint8_t status, void *const parameter, uint32_t size, motor_command_callback_func callback, void *userData)
+{
+	hardware_controller_response_t *response = (hardware_controller_response_t *)buffer;
+	response->header.command = GET_MOTOR_HEARTBEAT_CONFIG_USB;
+	response->header.result = command_ok;
+	if (size != 0)
+	{
+		memcpy(response->details, &parameter, sizeof(parameter));
+	}
+
+	callback(buffer, sizeof(hardware_controller_response_t) + size, userData);
+}
+
+int get_motor_heartbeat_config(uint64_t timeout, motor_command_callback_func callback, void *userData)
+{
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+
+	motor_heartbeat_config_packed_t parameter =
+		{
+			.timeoutMS = motorHeartbeat.timeoutMS,
+			.periodMS = motorHeartbeat.periodMS,
+			.retries = motorHeartbeat.retries,
+		};
+
+	motor_send_result(buffer, GET_MOTOR_HEARTBEAT_CONFIG_USB, command_ok, &parameter, sizeof(parameter), callback, userData);
+
+	return command_ok;
+}
+
+int set_motor_heartbeat_config(motor_heartbeat_config_packed_t *parameters, uint64_t timeout, motor_command_callback_func callback, void *userData)
+{
+	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
+
+	motorHeartbeat.timeoutMS = parameters->timeoutMS;
+	motorHeartbeat.periodMS = parameters->periodMS;
+	motorHeartbeat.retries = parameters->retries;
+
+	motor_send_result(buffer, GET_MOTOR_HEARTBEAT_CONFIG_USB, command_ok, NULL, 0, callback, userData);
+
+	return command_ok;
+}
+
+int get_motor_timeout_config(uint64_t timeout, motor_command_callback_func callback, void *userData)
+{
+	return send_to_all(GET_MOTOR_TIMEOUT_CONFIG, NULL, 0, timeout, callback, userData);
+}
+
+int set_motor_timeout_config(motor_timeout_config_t *parameters, uint64_t timeout, motor_command_callback_func callback, void *userData)
+{
+	return send_to_all(SET_MOTOR_TIMEOUT_CONFIG, parameters, sizeof(motor_timeout_config_t), timeout, callback, userData);
 }

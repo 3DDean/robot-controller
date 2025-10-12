@@ -50,7 +50,11 @@ static command_table_entry_t command_table[] =
 		{START_MEASURING_PID_METRICS_COMMAND_USB, sizeof(single_motor_command_table_entry_t)},
 		{STOP_MEASURING_PID_METRICS_COMMAND_USB, sizeof(single_motor_command_table_entry_t)},
 		{GET_MEASURED_PID_METRICS_COMMAND_USB, sizeof(single_motor_command_table_entry_t)},
-};
+		{GET_MOTOR_HEARTBEAT_CONFIG_USB, sizeof(command_header_t)},
+		COMMAND_TABLE_ENTRY(SET_MOTOR_HEARTBEAT_CONFIG_USB, motor_heartbeat_config_packed_t),
+		{GET_MOTOR_TIMEOUT_CONFIG_USB, sizeof(command_header_t)},
+		COMMAND_TABLE_ENTRY(SET_MOTOR_TIMEOUT_CONFIG_USB, motor_timeout_config_t),
+	};
 
 void primary_system_interface_submit_usb_buffer(struct buffer_t);
 

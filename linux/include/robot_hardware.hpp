@@ -128,6 +128,41 @@ struct motor_hardware
 		return response.buffer[4];
 	}
 
+	int set_motor_heartbeat_config(uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
+	{
+		command_response response = 
+			send_command(SET_MOTOR_HEARTBEAT_CONFIG_USB, motor_heartbeat_config_packed{
+				.retries = retries,
+				.periodMS = periodMS,
+				.timeoutMS = timeoutMS,
+			});
+
+		if (response.transferred == 0)
+			return command_transfer_failed;
+
+		if (response.received == 0)
+			return (int)command_no_response_received;
+
+		return response.buffer[4];
+	}
+
+	int set_motor_timeout_config(motor_timeout_behavior_t behavior,	uint16_t periodMS)
+	{
+		command_response response = 
+			send_command(SET_MOTOR_TIMEOUT_CONFIG_USB, motor_timeout_config{
+				.behavior = behavior,
+				.periodMS = periodMS,
+			});
+
+		if (response.transferred == 0)
+			return command_transfer_failed;
+
+		if (response.received == 0)
+			return (int)command_no_response_received;
+
+		return response.buffer[4];
+	}
+
 	template <typename... T>
 	command_response send_command(uint32_t commandID, T... args)
 	{

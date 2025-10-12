@@ -24,6 +24,12 @@ int start_measuring_pid_metrics(uint8_t motorID, pid_metrics_test_arguments, uin
 int stop_measuring_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void* userData);
 int get_measured_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void* userData);
 
+int get_motor_heartbeat_config(uint64_t timeout, motor_command_callback_func callback, void* userData);
+int set_motor_heartbeat_config(motor_heartbeat_config_packed_t* parameters, uint64_t timeout, motor_command_callback_func callback, void* userData);
+
+int get_motor_timeout_config(uint64_t timeout, motor_command_callback_func callback, void* userData);
+int set_motor_timeout_config(motor_timeout_config_t* config, uint64_t timeout, motor_command_callback_func callback, void* userData);
+
 void motor_driver_init();
 void motor_driver_task();
 

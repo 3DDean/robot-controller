@@ -253,6 +253,24 @@ void primary_system_interface_task()
 			result = get_measured_pid_metrics(*motorID, timeoutTime, callback, userData);
 			break;
 		}
+		case GET_MOTOR_HEARTBEAT_CONFIG_USB: {
+			result = get_motor_heartbeat_config(timeoutTime, callback, userData);
+			break;
+		}
+		case SET_MOTOR_HEARTBEAT_CONFIG_USB: {
+			motor_heartbeat_config_packed_t *parameters = READ_BUFFER(&itt, motor_heartbeat_config_packed_t);
+			result = set_motor_heartbeat_config(parameters, timeoutTime, callback, userData);
+			break;
+		}
+		case GET_MOTOR_TIMEOUT_CONFIG_USB: {
+			result = get_motor_timeout_config(timeoutTime, callback, userData);
+			break;
+		}
+		case SET_MOTOR_TIMEOUT_CONFIG_USB: {
+			motor_timeout_config_t *parameters = READ_BUFFER(&itt, motor_timeout_config_t);
+			result = set_motor_timeout_config(parameters, timeoutTime, callback, userData);
+			break;
+		}
 
 		default:
 			// Unknown command
