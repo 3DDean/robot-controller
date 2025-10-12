@@ -193,6 +193,7 @@ typedef struct motor_driver
 	uint8_t lastSyncword;
 
 	float setPoint;
+	float setPointChange;
 } motor_driver_t;
 
 struct multi_motor_command
@@ -316,36 +317,46 @@ void copy_packet(uint8_t *src, uint8_t *dst)
 	memcpy(dst, src, size);
 }
 
-single_motor_command_details_t set_single_motor_command_details(motor_command_callback_func callback, void *userData)
-{
-	single_motor_command_details_t details =
-		{
-			.callback = callback,
-			.userData = userData,
-		};
-
-	return details;
-}
+typedef uint8_t motor_command_type_t;
 
 // motor_command_t functions
-inline void set_motor_command_common(motor_command_t *command, uint8_t *buffer, uint64_t timeout)
+inline motor_command_t init_motor_command(uint8_t *buffer, motor_command_type_t commandType, motor_command_details_union_t details, uint64_t timeout)
 {
-	command->buffer = buffer;
-	command->timeout = timeout;
+	motor_command_t command =
+	{
+		.buffer = buffer,
+		.timeout = timeout,
+		.commandType = commandType,
+		.details = details,
+	};
+
+	return command;
 }
 
-void set_single_motor_command(motor_command_t *command, uint8_t *buffer, uint64_t timeout, single_motor_command_details_t details)
+motor_command_t init_single_motor_command(uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
-	set_motor_command_common(command, buffer, timeout);
-	command->commandType = single_motor_command;
-	command->details.singleMotor = details;
+	motor_command_details_union_t detailsUnion = 
+	{
+		.singleMotor = {
+			.callback = callback,
+			.userData = userData,
+		}
+	};
+
+	return init_motor_command(buffer, single_motor_command, detailsUnion, timeout);
 }
 
-void set_multi_motor_command(motor_command_t *command, uint8_t *buffer, uint64_t timeout, multi_motor_command_details_t details)
+motor_command_t init_multi_motor_command(uint8_t *buffer, uint64_t timeout, uint8_t responseIndex, multi_motor_command_t *commandStructure)
 {
-	set_motor_command_common(command, buffer, timeout);
-	command->commandType = multi_motor_command;
-	command->details.multiMotor = details;
+	motor_command_details_union_t detailsUnion = 
+	{
+		.multiMotor = {
+			.responseIndex = responseIndex,
+			.commandStructure = commandStructure,
+		}
+	};
+	
+	return init_motor_command(buffer, multi_motor_command, detailsUnion, timeout);
 }
 
 uint8_t *motor_zero_out_command(motor_command_t *command)
@@ -562,14 +573,14 @@ int motor_has_command_queued(motor_driver_t *driver)
 }
 
 // Motor driver functions
-inline void single_motor_queue_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, single_motor_command_details_t details)
+inline void queue_single_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
-	set_single_motor_command(&driver->nextCommand, buffer, timeout, details);
+	driver->nextCommand = init_single_motor_command(buffer, timeout, callback, userData);
 }
 
-inline void multi_motor_queue_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, multi_motor_command_details_t details)
+inline void queue_multi_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, uint8_t responseIndex, multi_motor_command_t *commandStructure)
 {
-	set_multi_motor_command(&driver->nextCommand, buffer, timeout, details);
+	driver->nextCommand = init_multi_motor_command(buffer, timeout, responseIndex, commandStructure);
 }
 
 void read_receiving(motor_driver_t *motor, uint8_t *dest, uint32_t offset)
@@ -898,14 +909,13 @@ void motor_response_process_command(motor_driver_t *const motor)
 		// Commands that will return extra data
 	case GET_MOTOR_STATE_COMMAND: {
 		motor_state_gd32_native *nativeMotorState = (motor_state_gd32_native *)dataStart;
-		// motor->motorState = nativeMotorState->state;
+
 		response.motorState.isArmed = nativeMotorState->isArmed;
 		response.motorState.disarmReason = nativeMotorState->disarmReason;
 		response.motorState.current = fixed_to_float(nativeMotorState->current);
 		response.motorState.voltage = fixed_to_float(nativeMotorState->voltage);
 		response.motorState.odometry = nativeMotorState->odometry;
 		argumentSize += sizeof(motor_state_packed);
-		// TODO Add this to host level commands
 		break;
 	}
 	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
@@ -916,8 +926,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 		response.motionConfig.motionMethod = motor->motionMethod;
 		argumentSize += sizeof(motion_config_packed_t);
 		break;
-		// case
-		// get_pid_metrics_motor_control_command
+
 	case SET_MODULATION_METHOD_MOTOR_COMMAND:
 		// response.command = SET_MODULATION_METHOD_MOTOR_USB;
 		// Update
@@ -1019,10 +1028,6 @@ void motor_response_process_command(motor_driver_t *const motor)
  */
 void motor_communication_task(motor_driver_t *motor)
 {
-	uint64_t time = powman_timer_get_ms();
-	loopCount++;
-	int transmissionChannel = motor->transmissionDmaChannel;
-
 	if (motor->activeCommand.buffer)
 	{
 		if (motor->responseState != response_received)
@@ -1041,29 +1046,23 @@ void motor_communication_task(motor_driver_t *motor)
 
 			motor_response_process_command(motor);
 		}
-		// Check if we are still waiting for command response
-		else if (time < motor->timeoutTime)
-			return;
-		else
+		else if (motor->timeoutTime < powman_timer_get_ms())
 		{
 			motor_response_finished(motor, command_failed_timeout, NULL, 0);
-			// command_failed_timeout
-			// Timeout has occurred
+		}
+		else
+		{
+			//Nothing to do so we can return
+			return;
 		}
 
-		// Command failed, report it
-		uint8_t commandID = get_motor_packet_command_id(motor->activeCommand.buffer);
-		// Report failed command
-
-		// deref_buffer(motor->activeCommand.buffer);
-		// motor->activeCommand.buffer = 0;
-		// motor->activeCommand.callback = 0;
-		// motor->activeCommand.timeout = 0;
 		motor->responseState = waiting_for_response_keyword;
 	}
 	else
 	{
-		if (motor->nextCommand.buffer && !dma_channel_is_busy(transmissionChannel))
+		uint64_t time = powman_timer_get_ms();
+
+		if (motor->nextCommand.buffer && !dma_channel_is_busy(motor->transmissionDmaChannel))
 		{
 			motor->activeCommand = motor->nextCommand;
 			motor->nextCommand.buffer = 0;
@@ -1071,7 +1070,6 @@ void motor_communication_task(motor_driver_t *motor)
 		}
 		else
 		{
-			// No need to spam heartbeats
 			if (time < motor->nextHeartbeatTime)
 				return;
 
@@ -1080,17 +1078,15 @@ void motor_communication_task(motor_driver_t *motor)
 
 			if (!buffer)
 			{
+				motor->failedHeartbeats++;
 				// Failed to allocate buffer
 				return;
 			}
 			write_packet(buffer, GET_MOTOR_STATE_COMMAND, NULL, 0);
-			uint64_t time = powman_timer_get_ms();
+			uint64_t timeout = time + motorHeartbeat.timeoutMS;
+
 			motor->nextHeartbeatTime = time + motorHeartbeat.periodMS;
-
-			single_motor_command_details_t details = set_single_motor_command_details(
-				motor_heartbeat_callback, motor);
-
-			set_single_motor_command(&motor->activeCommand, buffer, time + motorHeartbeat.timeoutMS, details);
+			motor->activeCommand = init_single_motor_command(buffer, timeout, motor_heartbeat_callback, motor);
 
 			loopCount = 0;
 		}
@@ -1125,7 +1121,6 @@ void motor_driver_task()
 		if (result != command_ok)    \
 			return result;           \
 	}
-// TODO rename to motor_queue_next_command
 
 int are_motors_available()
 {
@@ -1175,19 +1170,10 @@ int set_motor_velocities(float *velocity, uint64_t timeout, motor_command_callba
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
-		multi_motor_command_details_t details = {
-			.responseIndex = i,
-			.commandStructure = multiMotorCommand,
-		};
-
+		motorDrivers[i].setPointChange = motorDrivers[i].setPoint - velocity[i];
 		motorDrivers[i].setPoint = velocity[i];
 
-		if (motorDrivers[i].setPoint - velocity[i] < 0)
-		{
-			assert(false);
-		}
-
-		multi_motor_queue_command(&motorDrivers[i], motorBuffer[i], timeout, details);
+		queue_multi_motor_command(&motorDrivers[i], motorBuffer[i], timeout, i, multiMotorCommand);
 	}
 	return command_ok;
 }
@@ -1217,12 +1203,7 @@ int send_to_all(uint8_t commandID, void *data, uint8_t size, uint64_t timeout, m
 
 	for (int i = 0; i < MOTOR_COUNT; i++)
 	{
-		multi_motor_command_details_t details = {
-			.responseIndex = i,
-			.commandStructure = multiMotorCommand,
-		};
-
-		multi_motor_queue_command(&motorDrivers[i], motorBuffer[i], timeout, details);
+		queue_multi_motor_command(&motorDrivers[i], motorBuffer[i], timeout, i, multiMotorCommand);
 	}
 	return command_ok;
 }
@@ -1255,24 +1236,22 @@ int get_motor_control_config(uint64_t timeout, motor_command_callback_func callb
 int get_motor_error(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
 	motor_driver_t *motor = &motorDrivers[motorID];
-	single_motor_command_details_t details = set_single_motor_command_details(callback, userData);
 
 	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
 	write_packet(buffer, GET_MOTOR_ERROR_COMMAND, NULL, 0);
-	single_motor_queue_command(motor, buffer, timeout, details);
+	queue_single_motor_command(motor, buffer, timeout, callback, userData);
 	return command_ok;
 }
 
 int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t param, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
 	motor_driver_t *motor = &motorDrivers[motorID];
-	single_motor_command_details_t details = set_single_motor_command_details(callback, userData);
 
 	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
 	write_packet(buffer, GET_MOTOR_PID_PARAMETERS_COMMAND, &param, sizeof(param));
-	single_motor_queue_command(motor, buffer, timeout, details);
+	queue_single_motor_command(motor, buffer, timeout, callback, userData);
 
 	return command_ok;
 }
@@ -1280,7 +1259,6 @@ int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t param, 
 int set_motor_pid_parameters(uint8_t motorID, set_feedback_controller_parameters parameters, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
 	motor_driver_t *motor = &motorDrivers[motorID];
-	single_motor_command_details_t details = set_single_motor_command_details(callback, userData);
 
 	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
@@ -1306,25 +1284,24 @@ int set_motor_pid_parameters(uint8_t motorID, set_feedback_controller_parameters
 					}}};
 
 	write_packet(buffer, SET_MOTOR_PID_PARAMETERS_COMMAND, &setFeedback, sizeof(setFeedback));
-	single_motor_queue_command(motor, buffer, timeout, details);
+	queue_single_motor_command(motor, buffer, timeout, callback, userData);
 	return command_ok;
 }
 
 int start_measuring_pid_metrics(uint8_t motorID, pid_metrics_test_arguments parameters, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
 	motor_driver_t *motor = &motorDrivers[motorID];
-	single_motor_command_details_t details = set_single_motor_command_details(callback, userData);
 
 	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
-	// TODO
+
 	pid_metrics_test_arguments nativeParams = {
 		.feedbackIdentifier = parameters.feedbackIdentifier,
 		.setValue = float_to_fixed(parameters.setValue),
 		.desiredAmplitude = float_to_fixed(parameters.desiredAmplitude),
 	};
 	write_packet(buffer, START_MEASURING_PID_METRICS_COMMAND, &parameters, sizeof(parameters));
-	single_motor_queue_command(motor, buffer, timeout, details);
+	queue_single_motor_command(motor, buffer, timeout, callback, userData);
 	return command_ok;
 }
 
@@ -1332,12 +1309,10 @@ int stop_measuring_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_
 {
 	motor_driver_t *motor = &motorDrivers[motorID];
 
-	single_motor_command_details_t details = set_single_motor_command_details(callback, userData);
-
 	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
 	write_packet(buffer, STOP_MEASURING_PID_METRICS_COMMAND, NULL, 0);
-	single_motor_queue_command(motor, buffer, timeout, details);
+	queue_single_motor_command(motor, buffer, timeout, callback, userData);
 
 	return command_ok;
 }
@@ -1348,9 +1323,8 @@ int get_measured_pid_metrics(uint8_t motorID, uint64_t timeout, motor_command_ca
 	MOTOR_HAS_COMMAND_QUEUED_HELPER(motor)
 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
 	write_packet(buffer, GET_MOTOR_MEASURED_PID_METRICS_COMMAND, NULL, 0);
-	single_motor_command_details_t details = set_single_motor_command_details(callback, userData);
 
-	single_motor_queue_command(motor, buffer, timeout, details);
+	queue_single_motor_command(motor, buffer, timeout, callback, userData);
 	return command_ok;
 }
 
