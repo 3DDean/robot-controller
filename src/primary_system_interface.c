@@ -180,7 +180,7 @@ void primary_system_interface_task()
 			// Possible errors, motor's not armed, control state not set to velocity control
 
 		case SET_VELOCITY_COMMAND_USB: {
-			set_velocity_params_t *params = READ_BUFFER(&itt, set_velocity_params_t);
+			velocity_target_t *params = READ_BUFFER(&itt, velocity_target_t);
 
 			float linearVelocity = params->linearVelocity.x;
 			float rotationalVelocity = params->rotationalVelocity.z;

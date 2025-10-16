@@ -54,4 +54,9 @@ inline uint8_t *buffer_iterator_read(buffer_iterator_t *iterator, uint32_t amoun
 
 #define READ_BUFFER(iteratorPtr, type) (type *)buffer_iterator_read(iteratorPtr, sizeof(type))
 
+inline uint32_t iterator_remaining(const buffer_iterator_t * const iterator)
+{
+	return iterator->end - iterator->itt;
+}
+
 #endif

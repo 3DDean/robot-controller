@@ -115,7 +115,7 @@ struct motor_hardware
 
 	int set_velocity(float linear, float rotational)
 	{
-		command_response response = send_command(SET_VELOCITY_COMMAND_USB, set_velocity_params_t{
+		command_response response = send_command(SET_VELOCITY_COMMAND_USB, velocity_target_t{
 																		   {linear, 0, 0},
 																		   {0, 0, rotational}});
 
@@ -182,7 +182,7 @@ struct motor_hardware
 	// template <typename T>
 	// void send_command(void *command, uint32_t size)
 	// {
-	// 	// motor_hardware_command<set_velocity_params_t> command(command, args);
+	// 	// motor_hardware_command<velocity_target_t> command(command, args);
 
 	// 	deviceHandle.bulk_transfer(0x01, command, size, &transferred, 100);
 	// 	if (transferred == 0)

@@ -14,4 +14,13 @@
 // Defines how many simultaneous multimotor commands we can issue, must be a power of 2
 #define MAX_OUTSTANDING_MULTI_MOTOR_COMMAND_COUNT 2
 
+#define USE_DIFFERENTIAL_DRIVER
+
+#ifdef USE_DIFFERENTIAL_DRIVER
+
+#define DIFFERENTIAL_DRIVER_LEFT_MOTOR 0
+#define DIFFERENTIAL_DRIVER_RIGHT_MOTOR 1
+
+#endif
+
 #endif

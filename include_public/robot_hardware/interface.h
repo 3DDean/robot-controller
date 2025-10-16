@@ -2,7 +2,7 @@
 #define ROBOT_HARDWARE_INTERFACE_INCLUDE
 #include <stdint.h>
 
-typedef uint8_t motor_identifier;
+typedef uint8_t motor_identifier_t;
 
 typedef uint8_t modulation_method_t;
 typedef uint8_t motion_method_t;
@@ -104,7 +104,7 @@ typedef struct set_velocity_params
 {
 	vec3f_t linearVelocity;
 	vec3f_t rotationalVelocity;
-} set_velocity_params_t;
+} velocity_target_t;
 
 struct motor_heartbeat_config_packed
 {
@@ -247,6 +247,11 @@ typedef enum command_result
 	command_failed_result_not_set,
 
 	command_failed_motor_response_read_would_overflow,
+	command_failed_invalid_motor_identifier,
+
+	command_failed_capability_missing,
+	command_failed_motion_driver_parameter_not_found
+
 } command_result_t;
 
 /**
@@ -267,5 +272,18 @@ typedef enum timeout_behavior_enum
 	break_motor_on_timeout = 0x2,
 	timeout_behavior_enum_count = 0x3,
 } timeout_behavior_enum;
+
+
+enum hardware_controller_error_numbers
+{
+	failed_to_initialize_communication_driver,
+	failed_to_initialize_motor_driver,
+	failed_to_initialize_motion_driver,
+};
+
+enum motion_driver_errors
+{
+	invalid_motor_identifier,
+};
 
 #endif

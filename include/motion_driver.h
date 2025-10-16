@@ -1,0 +1,105 @@
+#ifndef MOTION_DRIVER_INCLUDE
+#define MOTION_DRIVER_INCLUDE
+
+#include "buffer.h"
+#include "command.h"
+#include "robot_hardware/interface.h"
+#include <stdint.h>
+
+typedef uint8_t motion_driver_parameter_t;
+typedef uint8_t motion_driver_disarm_reason_t;
+
+enum motion_diver_armed_enum
+{
+	armed_motion_driver,
+	disarmed_motion_driver,
+};
+
+typedef uint8_t motion_driver_armed_t;
+
+enum motion_driver_disarm_reason_enum
+{
+	motion_driver_not_disarmed = 0,
+	command_issued_motion_driver_disarm,
+
+	motor_error_motion_driver_disarm_,
+	communication_timeout_motion_driver_disarm,
+	configuration_change_motion_driver_disarmed,
+	low_voltage_motion_driver_disarm,
+};
+
+typedef uint8_t motion_driver_disarm_reason_t;
+
+// TODO move into robot_hardware/interface.h
+struct set_orientation_parameters_packed
+{
+	vec3f_t linearPosition;
+	vec3f_t rotationalPosition;
+};
+
+typedef struct set_orientation_parameters_packed orientation_target_t;
+
+struct motion_driver_capabilities
+{
+	uint8_t hasOrientationControl;
+	uint8_t hasVelocityControl;
+};
+
+typedef struct motion_driver_capabilities motion_driver_capabilities_t;
+
+struct motion_driver
+{
+	int (*arm)(void *);
+	int (*disarm)(void *, motion_driver_disarm_reason_t);
+
+	velocity_target_t (*get_velocity_target)(void *);
+	int (*set_velocity_target)(void *, velocity_target_t);
+
+	orientation_target_t (*get_orientation_target)(void *);
+	int (*set_orientation_target)(void *, orientation_target_t);
+
+	buffer_t (*get_parameter)(void *, motion_driver_parameter_t param);
+	int (*set_parameter)(void *, motion_driver_parameter_t param, buffer_iterator_t *parameter);
+
+	motion_driver_capabilities_t (*get_capabilities)();
+
+	void *driverPrivate;
+};
+
+typedef struct motion_driver motion_driver_t;
+
+enum motion_command
+{
+	arm_motion_controller,
+	disarm_motion_controller,
+
+	set_motion_controller_velocity_target,
+	get_motion_controller_velocity_target,
+
+	set_motion_controller_orientation_target,
+	get_motion_controller_orientation_target,
+
+	set_motion_controller_parameter,
+	get_motion_controller_parameter,
+};
+
+int motor_driver_init(motion_driver_t *driver, command_data_t commandData);
+int motor_driver_deinit(motion_driver_t *driver, command_data_t commandData);
+
+int motion_driver_arm(motion_driver_t *driver);
+int motion_driver_disarm(motion_driver_t *driver, motion_driver_disarm_reason_t reason);
+
+velocity_target_t motion_driver_get_velocity(motion_driver_t *driver);
+int motion_driver_set_velocity(motion_driver_t *driver, velocity_target_t parameters);
+
+orientation_target_t motion_driver_get_orientation(motion_driver_t *driver);
+int motion_driver_set_orientation(motion_driver_t *driver, orientation_target_t parameters);
+
+buffer_t motion_driver_get_parameter(motion_driver_t *driver, motion_driver_parameter_t identifier);
+int motion_driver_set_parameter(motion_driver_t *driver, motion_driver_parameter_t identifier, buffer_iterator_t *paremeter);
+
+int motion_driver_get_capabilities(motion_driver_t *driver, motion_driver_capabilities_t *capabilities);
+
+int motion_driver_process_command(motion_driver_t *driver, command_data_t commandData, identifier_t identifier, buffer_iterator_t *args);
+
+#endif

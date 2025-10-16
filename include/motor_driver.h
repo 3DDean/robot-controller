@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "robot_hardware/interface.h"
+#include <system_config.h>
 
 typedef void (*motor_command_callback_func)(uint8_t *response, uint32_t size, void* userData);
 
@@ -12,7 +13,7 @@ int disarm_motor_command(uint64_t timeout, motor_command_callback_func callback,
 int set_motion_control_method_motor_command(uint8_t motionMethod, uint64_t timeout, motor_command_callback_func callback, void* userData);
 int set_modulation_method_motor_command(uint8_t modulationMethod, uint64_t timeout, motor_command_callback_func callback, void* userData);
 
-// Make sure motors are in veloicty mode
+// Make sure motors are in velocity mode
 int set_motor_velocities(float *velocity, uint64_t timeout, motor_command_callback_func callback, void* userData);
 
 int get_motor_control_config(uint64_t timeout, motor_command_callback_func callback, void* userData);
@@ -35,6 +36,17 @@ void motor_driver_task();
 
 void init_multi_motor_command_tracker();
 
+inline int is_motor_identifier_valid(motor_identifier_t identifier)
+{
+	return identifier < MOTOR_COUNT;
+}
+
 typedef struct motor_driver motor_driver_t;
+
+// int arm_motor(motor_identifier_t);
+// int disarm_motor(motor_identifier_t);
+// int set_motor_motion_method(motor_identifier_t, motion_method_t);
+// int set_motor_motion_target(motor_identifier_t, float);
+// int set_motor_rotational();
 
 #endif
