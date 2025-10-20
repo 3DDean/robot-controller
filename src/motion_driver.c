@@ -1,14 +1,14 @@
 #include "motion_driver.h"
 #include <stddef.h>
 
-int motion_driver_init(motion_driver_t *driver, command_data_t commandData)
+int motion_driver_init(motion_driver_t *driver, uint8_t* args, uint32_t argSize)
 {
-
+	return driver->init(driver, args, argSize);
 }
 
-int motion_driver_deinit(motion_driver_t *driver, command_data_t commandData)
+int motion_driver_deinit(motion_driver_t *driver)
 {
-
+	return driver->deinit(driver);
 }
 
 int motion_driver_arm(motion_driver_t *driver)
@@ -55,6 +55,11 @@ int motion_driver_get_capabilities(motion_driver_t *driver, motion_driver_capabi
 {
 	*capabilities = driver->get_capabilities();
 	return command_ok;
+}
+
+int motion_driver_run_task(motion_driver_t* driver)
+{
+	return driver->run_task(driver);
 }
 
 int motion_driver_process_command(motion_driver_t *driver, command_data_t cmdData, identifier_t identifier, buffer_iterator_t *args)

@@ -11,15 +11,17 @@
 #include "device/usbd_pvt.h"
 #include "tusb.h"
 
+#include "dma.h"
+#include "hardware/powman.h"
 #include "i2c.h"
 #include "icm_200948.h"
+#include "motion/differental.h"
 #include "uart.h"
 #include "usb_common.h"
 #include "usb_driver.h"
 #include <stdio.h>
 #include <string.h>
-#include "hardware/powman.h"
-#include "dma.h"
+
 /*
 
 TODO implement watchdog
@@ -95,7 +97,22 @@ void init_uart()
 		init_usart(uartConfig[i]);
 	}
 }
-//todo initilize motor_driver add task 
+
+static motion_driver_t *motionDriver;
+
+void init_motion_driver()
+{
+	differential_driver_config_t motionConfig =
+		{
+			.wheelSeparation = 0.525,
+			.wheelCircumference = 0.515,
+		};
+
+	motionDriver = get_differential_driver();
+	motion_driver_init(motionDriver, (uint8_t *)&motionConfig, sizeof(motionConfig));
+}
+
+// todo initilize motor_driver add task
 i2c_instance *instance;
 int main()
 {
@@ -103,7 +120,7 @@ int main()
 	uart_handler_init();
 	init_buffer();
 	init_uart();
-	motor_driver_init();
+	init_motion_driver();
 	powman_timer_start();
 	init_dma_shared_irq_handlers();
 
@@ -127,7 +144,7 @@ int main()
 		tud_task();
 		// motor_bus_task();
 		primary_system_interface_task();
-		motor_driver_task();
+		motion_driver_run_task(motionDriver);
 
 		icm200948_read_sensor_data(imu);
 		read_imu_data(imu);

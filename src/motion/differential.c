@@ -1,8 +1,10 @@
 #include "motion/differental.h"
 #include "motion_driver.h"
 #include "motor_driver.h"
+
 #include "robot_hardware/interface.h"
 #include <assert.h>
+#include <string.h>
 
 const motion_driver_capabilities_t differentialDriverCapabilities =
 	{
@@ -11,6 +13,11 @@ const motion_driver_capabilities_t differentialDriverCapabilities =
 };
 
 differential_driver_t differentialDriver;
+
+uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
+
+void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs);
+void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData);
 
 int differential_driver_send_velocity_commands()
 {
@@ -24,7 +31,7 @@ int differential_driver_send_velocity_commands()
 		(linearVelocity - rotationalAdjustment) / differentialDriver.wheelCircumference,
 		-(linearVelocity + rotationalAdjustment) / differentialDriver.wheelCircumference};
 
-	motor_group_set_motion_targets(&differentialDriver.motorGroup, velocities, sizeof(velocities));
+	return motor_group_set_motion_targets(&differentialDriver.motorGroup, velocities, sizeof(velocities), differential_driver_motor_group_callback, NULL);
 }
 
 int differential_driver_arm(void *ptr)
@@ -32,7 +39,11 @@ int differential_driver_arm(void *ptr)
 	assert(ptr == NULL);
 	differentialDriver.isArmed = armed_motion_driver;
 
-	motor_group_arm(&differentialDriver.motorGroup);
+	int result = motor_group_arm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, NULL);
+	if (result == command_ok)
+		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
+
+	return result;
 }
 
 int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason)
@@ -41,8 +52,8 @@ int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmed
 	differentialDriver.isArmed = disarmed_motion_driver;
 	differentialDriver.disarmReason = disarmedReason;
 
-	motor_group_disarm(&differentialDriver.motorGroup);
-
+	motor_group_disarm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, NULL);
+	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
 	return command_ok;
 }
 
@@ -142,12 +153,7 @@ void report_error(uint32_t errorNum, uint8_t *details, uint32_t detailSize)
 {
 }
 
-void differential_driver_task(void *ptr)
-{
-	// differentialDriver.isArmed
-}
-
-int differential_driver_init(void *ptr, buffer_t configBuffer)
+int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 {
 	differential_velocity_target_t velocityTarget =
 		{
@@ -156,35 +162,63 @@ int differential_driver_init(void *ptr, buffer_t configBuffer)
 	differentialDriver.isArmed = disarmed_motion_driver;
 	differentialDriver.velocityTarget = velocityTarget;
 
-	if (configBuffer.size == sizeof(differential_driver_config_t))
+	motor_init_parameters_t motorInitParams[2] =
+		{
+			{
+				.uartInstance = get_uart_instance(0),
+				.receivingBuffer = motorReceivingBuffer[0],
+			},
+			{
+				.uartInstance = get_uart_instance(1),
+				.receivingBuffer = motorReceivingBuffer[1],
+			},
+		};
+
+	motor_group_init(&differentialDriver.motorGroup,
+					 motorInitParams, 2,
+					 differentialDriver.motorGroupCmdBuffer,
+					 MOTOR_GROUP_COMMAND_SIZE(2) * 2,
+					 differential_driver_heartbeat_failure_callback,
+					 NULL);
+
+	if (argSize == sizeof(differential_driver_config_t))
 	{
-		differential_driver_config_t *config = (differential_driver_config_t *)configBuffer.data;
+		differential_driver_config_t *config = (differential_driver_config_t *)args;
 
-		uint8_t motorsValid = 0;
+		differentialDriver.wheelSeparation = config->wheelSeparation;
+		differentialDriver.wheelCircumference = config->wheelCircumference;
 
-		motorsValid = is_motor_identifier_valid(config->leftMotor);
-		motorsValid |= (is_motor_identifier_valid(config->rightMotor) << 1);
-
-		if (motorsValid != 0x3)
-		{
-			differentialDriver.wheelSeparation = config->wheelSeparation;
-			differentialDriver.wheelCircumference = config->wheelCircumference;
-
-			//TODO figure out motor init
-
-		}
-		else
-		{
-			uint8_t errorDetails[2] = {invalid_motor_identifier, motorsValid};
-
-			report_error(failed_to_initialize_motion_driver, errorDetails, sizeof(errorDetails));
-			return -1;
-		}
+		return 0;
 	}
 	return -1;
 };
 
-motion_driver_t const differentialMotionDriver = {
+int differential_driver_deinit(void *driver)
+{
+}
+
+void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs)
+{
+	for (int i = 0; i < 2; i++)
+	{
+		deref_buffer((uint8_t *)result->responses[i]);
+	}
+}
+
+void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData)
+{
+	int result = differential_driver_disarm(NULL, heartbeat_failure_motion_driver_disarm);
+	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
+}
+
+int differential_driver_run_task(void *driver)
+{
+	return motor_group_run_task(&differentialDriver.motorGroup);
+}
+
+motion_driver_t differentialMotionDriver = {
+	.init = differential_driver_init,
+	.deinit = differential_driver_deinit,
 	.arm = differential_driver_arm,
 	.disarm = differential_driver_disarm,
 
@@ -199,6 +233,12 @@ motion_driver_t const differentialMotionDriver = {
 
 	.get_capabilities = differential_driver_get_capabilities,
 
+	.run_task = differential_driver_run_task,
 	// void* driverPrivate;
 	.driverPrivate = NULL,
 };
+
+motion_driver_t *get_differential_driver()
+{
+	return &differentialMotionDriver;
+}

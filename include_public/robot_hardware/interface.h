@@ -269,8 +269,8 @@ typedef enum command_result
 	command_failed_capability_missing,
 	command_failed_motion_driver_parameter_not_found,
 
-	command_failed_incorrect_argument_size,
-	command_failed_argument_would_overflow_buffer,
+
+	command_failed_failed_to_allocate_command_group_response
 } command_result_t;
 
 /**

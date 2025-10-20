@@ -32,120 +32,8 @@ Motor state tracks
 #define MAX_MOTOR_RESPONSE_SIZE (MOTOR_RECEIVING_BUFFER_SIZE - MOTOR_HEADER_SIZE)
 
 // Motor Firmware commands
-#define MOTOR_COMMAND_GROUP_OFFSET 5
-
-#define MOTOR_SYSTEM_COMMAND_GROUP		  (0 << MOTOR_COMMAND_GROUP_OFFSET)
-#define MOTOR_COMMUNICATION_COMMAND_GROUP (1 << MOTOR_COMMAND_GROUP_OFFSET)
-#define MOTOR_MOTOR_COMMAND_GROUP		  (2 << MOTOR_COMMAND_GROUP_OFFSET)
-#define MOTOR_PERIPHERAL_COMMAND_GROUP	  (3 << MOTOR_COMMAND_GROUP_OFFSET)
-
-#define ARM_MOTOR_COMMAND					   (MOTOR_MOTOR_COMMAND_GROUP | 0)
-#define DISARM_MOTOR_COMMAND				   (MOTOR_MOTOR_COMMAND_GROUP | 1)
-#define GET_MOTOR_STATE_COMMAND				   (MOTOR_MOTOR_COMMAND_GROUP | 2)
-#define GET_MOTOR_CONTROL_CONFIG_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 3)
-#define SET_MODULATION_METHOD_MOTOR_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 4)
-#define SET_MOTION_METHOD_MOTOR_COMMAND		   (MOTOR_MOTOR_COMMAND_GROUP | 5)
-#define SET_MOTOR_MOTION_TARGET_COMMAND		   (MOTOR_MOTOR_COMMAND_GROUP | 6)
-#define GET_MOTOR_ERROR_COMMAND				   (MOTOR_MOTOR_COMMAND_GROUP | 7)
-#define GET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 8)
-#define SET_MOTOR_PID_PARAMETERS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 9)
-#define START_MEASURING_PID_METRICS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 10)
-#define STOP_MEASURING_PID_METRICS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 11)
-#define GET_MOTOR_MEASURED_PID_METRICS_COMMAND (MOTOR_MOTOR_COMMAND_GROUP | 12)
-
-#define MOTOR_KEEPALIVE_COMMAND	 (MOTOR_COMMUNICATION_COMMAND_GROUP | 0)
-#define GET_MOTOR_TIMEOUT_CONFIG (MOTOR_COMMUNICATION_COMMAND_GROUP | 1)
-#define SET_MOTOR_TIMEOUT_CONFIG (MOTOR_COMMUNICATION_COMMAND_GROUP | 2)
 
 #define MOTOR_ARM_STATE_MASK 0x1
-
-/**
- * @brief Internal enum for tracking response state
- *
- */
-typedef enum response_state
-{
-	waiting_for_response_keyword,
-	waiting_for_response_size,
-	waiting_for_response_data,
-	response_received,
-} response_state_t;
-
-/**
- * @brief Type corrected
- *
- */
-typedef struct motor_state
-{
-	uint8_t isArmed : 1;
-	uint8_t disarmReason : 7;
-
-	float current;
-	float voltage;
-	int32_t odometry;
-} motor_state;
-
-typedef struct motor_driver motor_driver_t;
-
-typedef union motor_arguments motor_arguments_t;
-
-/**
- * @brief Structure for tracking a motors command execution state
- *
- */
-struct motor_command
-{
-	uint64_t timeout;
-	uint8_t *buffer;
-
-	motor_command_callback_func callback;
-	void *userPtr;
-	uint32_t userData;
-};
-
-typedef struct motor_command motor_command_t;
-
-typedef struct motor_driver
-{
-	struct uart_instance *uartInstance;
-
-	int transmissionDmaChannel;
-	int receivingDmaChannel;
-
-	uint8_t maxRetryCount;
-	uint8_t sendAttempts;
-	uint64_t timeoutTime;
-	motor_command_t activeCommand;
-	motor_command_t nextCommand;
-
-	motor_heartbeat_config_t *heartbeatConfig;
-	// Number of failed heartbeats in a row
-	uint32_t failedHeartbeats;
-	uint64_t nextHeartbeatTime;
-
-	motor_state motorState;
-
-	response_state_t responseState;
-
-	uint8_t *responseHead;
-	uint8_t responseBuffer[64];
-	// uint8_t *responseBuffer;
-	// uint8_t packetSize;
-	uint8_t readRemaining;
-	uint8_t lastIndex;
-	uint8_t *receivingBuffer;
-
-	// Torque = 0, Angle = 1, Velocity = 2
-	uint8_t motionMethod;
-	// This doesn't matter too much, but if I properly implement foc control in the firmware, then it might be usefull
-	uint8_t modulationMethod;
-	// uint8_t receivingBuffer[94];
-
-	uint8_t lastSyncword;
-
-	float setPoint;
-	float setPointChange;
-} motor_driver_t;
 
 #pragma pack(1)
 
@@ -164,8 +52,6 @@ union motor_response_structures {
 typedef union motor_response_structures motor_response_structures_t;
 
 #pragma pack()
-
-uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
 
 motor_heartbeat_config_t motorHeartbeat;
 
@@ -215,7 +101,7 @@ uint8_t convert_to_motor_usb_command(uint8_t motorNativeCommand)
 }
 
 // Assumes buffer is good
-void write_packet(uint8_t *buffer, uint8_t commandID, void *data, uint8_t size)
+void write_packet(uint8_t *buffer, uint8_t commandID, const void *const data, uint8_t size)
 {
 	motor_packet_header_t header =
 		{
@@ -298,11 +184,12 @@ void init_motor_dma_transmission_channel(motor_driver_t *driver)
 						  false);
 }
 
-void init_motor_dma_reception_channel(motor_driver_t *driver, uint8_t index)
+void init_motor_dma_reception_channel(motor_driver_t *driver, uint8_t *receivingBuffer)
 {
+	// TODO check if receiving buffer is memory aligined
 	uart_hw_t *uartHardware = uart_get_hardware(driver->uartInstance);
 
-	driver->receivingBuffer = motorReceivingBuffer[index];
+	driver->receivingBuffer = receivingBuffer;
 
 	dma_channel_config transferRegisterConfig = dma_channel_get_default_config(driver->receivingDmaChannel);
 
@@ -319,7 +206,7 @@ void init_motor_dma_reception_channel(motor_driver_t *driver, uint8_t index)
 	// 134217728
 	dma_channel_configure(driver->receivingDmaChannel,
 						  &transferRegisterConfig,
-						  motorReceivingBuffer[index],
+						  receivingBuffer,
 						  &uartHardware->dr,
 						  128 | (0x1 << 28),
 						  true);
@@ -356,42 +243,24 @@ const uart_driver_t uartDriverMotorDriver =
 		.addressMatchCallback = uart_address_match_motor_driver_callback,
 		.receptionError = uart_reception_error_motor_driver_callback};
 
-void init_motor(uint8_t motorId, struct uart_instance *uartInstance)
+void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig)
 {
-	motor_driver_t *driver = &motorDrivers[motorId];
 	// TODO init communication protocol
-	driver->uartInstance = uartInstance;
+	driver->uartInstance = parameters->uartInstance;
 	driver->transmissionDmaChannel = dma_claim_unused_channel(true);
 	driver->receivingDmaChannel = dma_claim_unused_channel(true);
 	driver->activeCommand.buffer = 0;
 	driver->activeCommand.timeout = 0;
 	driver->maxRetryCount = 3;
-	// heart_beat heartBeat =
-	// 	{
-	// 		100,
-	// 		powman_timer_get_ms() + 100};
-
-	// driver->heartbeat = heartBeat;
+	driver->heartbeatConfig = heartbeatConfig;
 
 	init_motor_dma_transmission_channel(driver);
-	init_motor_dma_reception_channel(driver, motorId);
+	init_motor_dma_reception_channel(driver, parameters->receivingBuffer);
 
-	uart_set_driver(uartInstance, &uartDriverMotorDriver, driver);
+	uart_set_driver(parameters->uartInstance, &uartDriverMotorDriver, driver);
 	uart_enable_address_match(driver->uartInstance);
 }
 
-// TODO init
-void motor_driver_init()
-{
-	motorHeartbeat.retries = 3;
-	motorHeartbeat.periodMS = 100;
-	motorHeartbeat.timeoutMS = 20;
-
-	for (int i = 0; i < MOTOR_COUNT; i++)
-	{
-		init_motor(i, get_uart_instance(i));
-	}
-}
 
 void motor_heartbeat_callback(motor_command_data_t *commandState, uint32_t size, void *userPtr, uint32_t userData)
 {
@@ -432,7 +301,7 @@ int motor_has_command_queued(motor_driver_t *driver)
 }
 
 // Motor driver functions
-inline void queue_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userPtr, uint32_t userData)
+void queue_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userPtr, uint32_t userData)
 {
 	driver->nextCommand = init_motor_command(buffer, callback, userPtr, userData, timeout);
 }
@@ -856,79 +725,6 @@ void motor_communication_task(motor_driver_t *motor)
 	}
 }
 
-void motor_driver_task()
-{
-	for (int i = 0; i < MOTOR_COUNT; i++)
-	{
-		motor_communication_task(motorDrivers + i);
-	}
-}
-
-// #define MOTOR_HAS_COMMAND_QUEUED_HELPER(MOTOR) \
-// 	if (motor_has_command_queued(MOTOR))       \
-// 		return command_failed_command_already_queued;
-
-// #define MOTOR_ALLOCATE_BUFFER_HELPER(BUFFER)  \
-// 	uint8_t *BUFFER = get_available_buffer(); \
-// 	if (!BUFFER)                              \
-// 		return command_failed_buffer_allocation_failed;
-
-// #define SAFETY_CHECK_HELPER(COMMAND) \
-// 	{                                \
-// 		int result = COMMAND;        \
-// 		if (result != command_ok)    \
-// 			return result;           \
-// 	}
-
-// int are_motors_available()
-// {
-// 	for (int i = 0; i < MOTOR_COUNT; i++)
-// 	{
-// 		if (motor_has_command_queued(&motorDrivers[i]))
-// 			return command_failed_command_already_queued;
-// 	}
-// 	return command_ok;
-// }
-
-// int check_motors_motion_control_mode(motor_control_motion_control_method_enum method)
-// {
-// 	for (int i = 0; i < MOTOR_COUNT; i++)
-// 	{
-// 		if (motorDrivers[i].motionMethod != method)
-// 			return command_failed_incorrect_motion_mode;
-// 	}
-// 	return command_ok;
-// }
-
-// int get_motor_heartbeat_config(uint64_t timeout, motor_command_callback_func callback, void *userData)
-// {
-// 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
-
-// 	motor_heartbeat_config_packed_t parameter =
-// 		{
-// 			.timeoutMS = motorHeartbeat.timeoutMS,
-// 			.periodMS = motorHeartbeat.periodMS,
-// 			.retries = motorHeartbeat.retries,
-// 		};
-
-// 	motor_send_result(buffer, GET_MOTOR_HEARTBEAT_CONFIG_USB, command_ok, &parameter, sizeof(parameter), callback, userData);
-
-// 	return command_ok;
-// }
-
-// int set_motor_heartbeat_config(motor_heartbeat_config_packed_t *parameters, uint64_t timeout, motor_command_callback_func callback, void *userData)
-// {
-// 	MOTOR_ALLOCATE_BUFFER_HELPER(buffer)
-
-// 	motorHeartbeat.timeoutMS = parameters->timeoutMS;
-// 	motorHeartbeat.periodMS = parameters->periodMS;
-// 	motorHeartbeat.retries = parameters->retries;
-
-// 	motor_send_result(buffer, GET_MOTOR_HEARTBEAT_CONFIG_USB, command_ok, NULL, 0, callback, userData);
-
-// 	return command_ok;
-// }
-
 uint32_t get_motor_argument_size(uint8_t commandID)
 {
 	switch (commandID)
@@ -961,61 +757,5 @@ uint32_t get_motor_argument_size(uint8_t commandID)
 		return 0;
 	case GET_MOTOR_MEASURED_PID_METRICS_COMMAND:
 		return 0;
-	}
-}
-
-// motor_driver
-
-void motor_group_command_finished_callback(motor_command_data_t *response, uint32_t size, void *userPtr, uint32_t userData)
-{
-	motor_group_command_t *motorGroupCommand = (motor_group_command_t *)userPtr;
-	motorGroupCommand->motorResultMask = 1 << userData;
-	motorGroupCommand->motorResponses[userData] = response;
-}
-
-motor_group_command_t *get_motor_group_command(motor_group_t *motorGroup)
-{
-}
-
-int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, uint8_t *args, uint32_t argSize)
-{
-	uint64_t timeout = powman_timer_get_ms();
-
-	uint32_t size = get_motor_argument_size(commandID);
-	if (size * MOTOR_GROUP_COUNT >= 64)
-		return command_failed_argument_would_overflow_buffer;
-
-	if (size * MOTOR_GROUP_COUNT != argSize)
-		return command_failed_incorrect_argument_size;
-
-	for (int i = 0; i < MOTOR_GROUP_COUNT; i++)
-	{
-		if (motor_has_command_queued(motorGroup->motors[i]))
-			return command_failed_command_already_queued;
-	}
-	uint8_t *commandBuffers[MOTOR_GROUP_COUNT];
-
-	if (!reserve_buffers(commandBuffers, MOTOR_COUNT + 1))
-		return command_failed_buffer_allocation_failed;
-
-	for (int i = 0; i < MOTOR_GROUP_COUNT; i++)
-	{
-		uint8_t *motorArg = args + i * size;
-
-		write_packet(commandBuffers[i], commandID, motorArg, size);
-	}
-
-	motor_group_command_t *command = get_motor_group_command(motorGroup);
-	command->commandID = commandID;
-
-	for (int i = 0; i < MOTOR_GROUP_COUNT; i++)
-	{
-		// TODO modify multi motor command
-		queue_motor_command(
-			motorGroup->motors[i],
-			commandBuffers[i],
-			timeout,
-			motor_group_command_finished_callback,
-			command, i);
 	}
 }

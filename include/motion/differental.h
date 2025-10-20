@@ -3,6 +3,8 @@
 
 #include "buffer.h"
 #include "motion_driver.h"
+#include "motor_driver.h"
+#include "motor_group.h"
 #include "robot_hardware/interface.h"
 #include <stdint.h>
 
@@ -28,7 +30,7 @@ typedef struct differential_velocity_target differential_velocity_target_t;
 struct differential_driver
 {
 	motion_driver_armed_t isArmed : 1;
-	motion_driver_disram_reason_t disarmReason : 7;
+	motion_driver_disarm_reason_t disarmReason : 7;
 
 	differential_velocity_target_t velocityTarget;
 
@@ -36,6 +38,9 @@ struct differential_driver
 	float wheelCircumference;
 
 	motor_group_t motorGroup;
+	motor_driver_t motors[2];
+
+	uint8_t motorGroupCmdBuffer[MOTOR_GROUP_COMMAND_SIZE(2) * 2];
 };
 
 typedef struct differential_driver differential_driver_t;
@@ -51,6 +56,6 @@ typedef enum differential_motion_driver_parameters differential_motion_driver_pa
 
 void differential_driver_task(void *);
 
-int differential_driver_init(void *ptr, buffer_t configBuffer);
+motion_driver_t *get_differential_driver();
 
 #endif

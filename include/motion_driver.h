@@ -26,6 +26,7 @@ enum motion_driver_disarm_reason_enum
 	communication_timeout_motion_driver_disarm,
 	configuration_change_motion_driver_disarmed,
 	low_voltage_motion_driver_disarm,
+	heartbeat_failure_motion_driver_disarm,
 };
 
 typedef uint8_t motion_driver_disarm_reason_t;
@@ -49,6 +50,9 @@ typedef struct motion_driver_capabilities motion_driver_capabilities_t;
 
 struct motion_driver
 {
+	int (*init)(void *, uint8_t *args, uint32_t argSize);
+	int (*deinit)(void *);
+
 	int (*arm)(void *);
 	int (*disarm)(void *, motion_driver_disarm_reason_t);
 
@@ -62,6 +66,8 @@ struct motion_driver
 	int (*set_parameter)(void *, motion_driver_parameter_t param, buffer_iterator_t *parameter);
 
 	motion_driver_capabilities_t (*get_capabilities)();
+
+	int (*run_task)(void *);
 
 	void *driverPrivate;
 };
@@ -83,8 +89,8 @@ enum motion_command
 	get_motion_controller_parameter,
 };
 
-int motor_driver_init(motion_driver_t *driver, command_data_t commandData);
-int motor_driver_deinit(motion_driver_t *driver, command_data_t commandData);
+int motion_driver_init(motion_driver_t *driver, uint8_t *args, uint32_t argSize);
+int motion_driver_deinit(motion_driver_t *driver);
 
 int motion_driver_arm(motion_driver_t *driver);
 int motion_driver_disarm(motion_driver_t *driver, motion_driver_disarm_reason_t reason);
@@ -99,6 +105,8 @@ buffer_t motion_driver_get_parameter(motion_driver_t *driver, motion_driver_para
 int motion_driver_set_parameter(motion_driver_t *driver, motion_driver_parameter_t identifier, buffer_iterator_t *paremeter);
 
 int motion_driver_get_capabilities(motion_driver_t *driver, motion_driver_capabilities_t *capabilities);
+
+int motion_driver_run_task(motion_driver_t *driver);
 
 int motion_driver_process_command(motion_driver_t *driver, command_data_t commandData, identifier_t identifier, buffer_iterator_t *args);
 
