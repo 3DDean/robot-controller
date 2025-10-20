@@ -19,9 +19,6 @@ struct differential_driver_config
 {
 	float wheelSeparation;
 	float wheelCircumference;
-
-	motor_identifier_t leftMotor;
-	motor_identifier_t rightMotor;
 };
 
 typedef struct differential_driver_config differential_driver_config_t;
@@ -38,8 +35,7 @@ struct differential_driver
 	float wheelSeparation;
 	float wheelCircumference;
 
-	motor_identifier_t leftMotor;
-	motor_identifier_t rightMotor;
+	motor_group_t motorGroup;
 };
 
 typedef struct differential_driver differential_driver_t;

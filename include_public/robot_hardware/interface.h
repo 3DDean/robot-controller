@@ -186,20 +186,37 @@ typedef struct incorrect_packet_size_details incorrect_packet_size_details_t;
 
 #define GET_COMMAND_TABLE_INDEX(VALUE) ((VALUE & COMMAND_TABLE_INDEX_MASK) >> COMMAND_TABLE_INDEX_OFFSET)
 
+//TODO add system configuration mode. 
+
 /**
  * @brief COMMAND_IDENTIFIERS
  * 
  */
 typedef enum command_identifier_enum
 {
-	ARM_MOTOR_COMMAND_USB = 0x20,
-	DISARM_MOTOR_COMMAND_USB = 0x21,
+	ARM_MOTION_DRIVER,
+	DISARM_MOTION_DRIVER,
+
+	SET_VELOCITY_TARGET_MOTION_DRIVER,
+	GET_VELOCITY_TARGET_MOTION_DRIVER,
+	SET_ORIENTATION_TARGET_MOTION_DRIVER,
+	GET_ORIENTATION_TARGET_MOTION_DRIVER,
+
+	SET_MOTION_DRIVER_PARAMETER,
+	GET_MOTION_DRIVER_PARAMETER,
+
+	SET_MOTION_DRIVER_TIMEOUT_CONFIG,
+	GET_MOTION_DRIVER_TIMEOUT_CONFIG,
+
+
+	// ARM_MOTOR_COMMAND_USB = 0x20,
+	// DISARM_MOTOR_COMMAND_USB = 0x21,
 	GET_MOTOR_STATE_COMMAND_USB = 0x22,
 	SET_MOTION_CONTROL_METHOD_COMMAND_USB = 0x23,
 	SET_MODULATION_METHOD_MOTOR_USB = 0x24,
 	GET_MOTOR_CONTROL_CONFIG_USB = 0x25,
 
-	SET_VELOCITY_COMMAND_USB = 0x26,
+	// SET_VELOCITY_COMMAND_USB = 0x26,
 	GET_MOTOR_ERROR_COMMAND_USB = 0x27,
 	GET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x28,
 	SET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x29,
@@ -250,8 +267,10 @@ typedef enum command_result
 	command_failed_invalid_motor_identifier,
 
 	command_failed_capability_missing,
-	command_failed_motion_driver_parameter_not_found
+	command_failed_motion_driver_parameter_not_found,
 
+	command_failed_incorrect_argument_size,
+	command_failed_argument_would_overflow_buffer,
 } command_result_t;
 
 /**

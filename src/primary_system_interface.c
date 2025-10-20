@@ -79,14 +79,14 @@ void update_communication_timeout()
 	systemInterface.psiCommunicationTimeout = timer + systemInterface.psiCommunicationTimeoutTime;
 }
 
-void process_externally_issued_motor_command(uint8_t *buffer, uint32_t size, void *source)
+void process_externally_issued_motor_command(motor_command_data_t *buffer, uint32_t size, void *source, uint32_t)
 {
-	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, buffer, size);
+	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, (uint8_t*)buffer, size);
 }
 
-void process_internally_issued_motor_command_response(uint8_t *buffer, uint32_t size, void *source)
+void process_internally_issued_motor_command_response(motor_command_data_t *buffer, uint32_t size, void *source, uint32_t)
 {
-	deref_buffer(buffer);
+	deref_buffer((uint8_t*)buffer);
 }
 
 void primary_system_interface_task()
@@ -153,108 +153,108 @@ void primary_system_interface_task()
 		motor_command_callback_func callback = process_externally_issued_motor_command;
 		void *userData = NULL;
 
-		switch (header->identifier)
-		{
-		case ARM_MOTOR_COMMAND_USB:
-			result = arm_motor_command(timeoutTime, callback, userData);
-			systemInterface.locomotionArmed = 1;
-			break;
-		case DISARM_MOTOR_COMMAND_USB:
-			result = disarm_motor_command(timeoutTime, callback, userData);
-			systemInterface.locomotionArmed = 0;
-			break;
-		case SET_MOTION_CONTROL_METHOD_COMMAND_USB: {
-			uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
-			result = set_motion_control_method_motor_command(*motionControl, timeoutTime, callback, userData);
-		}
-		break;
-		case SET_MODULATION_METHOD_MOTOR_USB: {
-			uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
-			result = set_modulation_method_motor_command(*motionControl, timeoutTime, callback, userData);
-		}
-		break;
-		case GET_MOTOR_CONTROL_CONFIG_USB: {
-			result = get_motor_control_config(timeoutTime, callback, userData);
-			break;
-		}
-			// Possible errors, motor's not armed, control state not set to velocity control
+		// switch (header->identifier)
+		// {
+		// case ARM_MOTOR_COMMAND_USB:
+		// 	result = arm_motor_command(timeoutTime, callback, userData);
+		// 	systemInterface.locomotionArmed = 1;
+		// 	break;
+		// case DISARM_MOTOR_COMMAND_USB:
+		// 	result = disarm_motor_command(timeoutTime, callback, userData);
+		// 	systemInterface.locomotionArmed = 0;
+		// 	break;
+		// case SET_MOTION_CONTROL_METHOD_COMMAND_USB: {
+		// 	uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
+		// 	result = set_motion_control_method_motor_command(*motionControl, timeoutTime, callback, userData);
+		// }
+		// break;
+		// case SET_MODULATION_METHOD_MOTOR_USB: {
+		// 	uint8_t *motionControl = READ_BUFFER(&itt, uint8_t);
+		// 	result = set_modulation_method_motor_command(*motionControl, timeoutTime, callback, userData);
+		// }
+		// break;
+		// case GET_MOTOR_CONTROL_CONFIG_USB: {
+		// 	result = get_motor_control_config(timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// 	// Possible errors, motor's not armed, control state not set to velocity control
 
-		case SET_VELOCITY_COMMAND_USB: {
-			velocity_target_t *params = READ_BUFFER(&itt, velocity_target_t);
+		// case SET_VELOCITY_COMMAND_USB: {
+		// 	velocity_target_t *params = READ_BUFFER(&itt, velocity_target_t);
 
-			float linearVelocity = params->linearVelocity.x;
-			float rotationalVelocity = params->rotationalVelocity.z;
-			// Originally modified from
-			// https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
-			float rotationalAdjustment = rotationalVelocity * (systemInterface.wheelSeparation / 2);
+		// 	float linearVelocity = params->linearVelocity.x;
+		// 	float rotationalVelocity = params->rotationalVelocity.z;
+		// 	// Originally modified from
+		// 	// https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
+		// 	float rotationalAdjustment = rotationalVelocity * (systemInterface.wheelSeparation / 2);
 
-			float velocities[MOTOR_COUNT] =
-				{
-					(linearVelocity - rotationalAdjustment) / systemInterface.wheelCircumference,
-					-(linearVelocity + rotationalAdjustment) / systemInterface.wheelCircumference};
+		// 	float velocities[MOTOR_COUNT] =
+		// 		{
+		// 			(linearVelocity - rotationalAdjustment) / systemInterface.wheelCircumference,
+		// 			-(linearVelocity + rotationalAdjustment) / systemInterface.wheelCircumference};
 
-			result = set_motor_velocities(velocities, timeoutTime, callback, userData);
-		}
-		break;
-		case GET_MOTOR_ERROR_COMMAND_USB: {
-			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			result = command_failed_not_implemented;
-			// result = get_motor_error(*motorID, timeoutTime, callback, userData);
-			break;
-		}
-		case GET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
-			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			feedback_controller_enum_t *parameters = READ_BUFFER(&itt, uint8_t);
-			result = get_motor_pid_parameters(*motorID, *parameters, timeoutTime, callback, userData);
-			break;
-		}
+		// 	result = set_motor_velocities(velocities, timeoutTime, callback, userData);
+		// }
+		// break;
+		// case GET_MOTOR_ERROR_COMMAND_USB: {
+		// 	uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+		// 	result = command_failed_not_implemented;
+		// 	// result = get_motor_error(*motorID, timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case GET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
+		// 	uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+		// 	feedback_controller_enum_t *parameters = READ_BUFFER(&itt, uint8_t);
+		// 	result = get_motor_pid_parameters(*motorID, *parameters, timeoutTime, callback, userData);
+		// 	break;
+		// }
 
-		case SET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
-			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			set_feedback_controller_parameters *parameters = READ_BUFFER(&itt, set_feedback_controller_parameters);
-			result = set_motor_pid_parameters(*motorID, *parameters, timeoutTime, callback, userData);
-			break;
-		}
-		case START_MEASURING_PID_METRICS_COMMAND_USB: {
-			uint8_t motorID = *READ_BUFFER(&itt, uint8_t);
-			pid_metrics_test_arguments *parameters = READ_BUFFER(&itt, pid_metrics_test_arguments);
-			result = start_measuring_pid_metrics(motorID, *parameters, timeoutTime, callback, userData);
-			break;
-		}
-		case STOP_MEASURING_PID_METRICS_COMMAND_USB: {
-			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			result = stop_measuring_pid_metrics(*motorID, timeoutTime, callback, userData);
-			break;
-		}
-		case GET_MEASURED_PID_METRICS_COMMAND_USB: {
-			uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
-			result = get_measured_pid_metrics(*motorID, timeoutTime, callback, userData);
-			break;
-		}
-		case GET_MOTOR_HEARTBEAT_CONFIG_USB: {
-			result = get_motor_heartbeat_config(timeoutTime, callback, userData);
-			break;
-		}
-		case SET_MOTOR_HEARTBEAT_CONFIG_USB: {
-			motor_heartbeat_config_packed_t *parameters = READ_BUFFER(&itt, motor_heartbeat_config_packed_t);
-			result = set_motor_heartbeat_config(parameters, timeoutTime, callback, userData);
-			break;
-		}
-		case GET_MOTOR_TIMEOUT_CONFIG_USB: {
-			result = get_motor_timeout_config(timeoutTime, callback, userData);
-			break;
-		}
-		case SET_MOTOR_TIMEOUT_CONFIG_USB: {
-			motor_timeout_config_t *parameters = READ_BUFFER(&itt, motor_timeout_config_t);
-			result = set_motor_timeout_config(parameters, timeoutTime, callback, userData);
-			break;
-		}
+		// case SET_MOTOR_PID_PARAMETERS_COMMAND_USB: {
+		// 	uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+		// 	set_feedback_controller_parameters *parameters = READ_BUFFER(&itt, set_feedback_controller_parameters);
+		// 	result = set_motor_pid_parameters(*motorID, *parameters, timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case START_MEASURING_PID_METRICS_COMMAND_USB: {
+		// 	uint8_t motorID = *READ_BUFFER(&itt, uint8_t);
+		// 	pid_metrics_test_arguments *parameters = READ_BUFFER(&itt, pid_metrics_test_arguments);
+		// 	result = start_measuring_pid_metrics(motorID, *parameters, timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case STOP_MEASURING_PID_METRICS_COMMAND_USB: {
+		// 	uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+		// 	result = stop_measuring_pid_metrics(*motorID, timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case GET_MEASURED_PID_METRICS_COMMAND_USB: {
+		// 	uint8_t *motorID = READ_BUFFER(&itt, uint8_t);
+		// 	result = get_measured_pid_metrics(*motorID, timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case GET_MOTOR_HEARTBEAT_CONFIG_USB: {
+		// 	result = get_motor_heartbeat_config(timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case SET_MOTOR_HEARTBEAT_CONFIG_USB: {
+		// 	motor_heartbeat_config_packed_t *parameters = READ_BUFFER(&itt, motor_heartbeat_config_packed_t);
+		// 	result = set_motor_heartbeat_config(parameters, timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case GET_MOTOR_TIMEOUT_CONFIG_USB: {
+		// 	result = get_motor_timeout_config(timeoutTime, callback, userData);
+		// 	break;
+		// }
+		// case SET_MOTOR_TIMEOUT_CONFIG_USB: {
+		// 	motor_timeout_config_t *parameters = READ_BUFFER(&itt, motor_timeout_config_t);
+		// 	result = set_motor_timeout_config(parameters, timeoutTime, callback, userData);
+		// 	break;
+		// }
 
-		default:
-			result = command_failed_unknown_command;
-			// Unknown command
-			break;
-		}
+		// default:
+		// 	result = command_failed_unknown_command;
+		// 	// Unknown command
+		// 	break;
+		// }
 
 	buffer_deref_jmp:
 		if (result == command_ok)
@@ -274,7 +274,7 @@ void primary_system_interface_task()
 		if (systemInterface.locomotionArmed)
 		{
 			systemInterface.locomotionArmed = 0;
-			disarm_motor_command(timeoutTime, process_internally_issued_motor_command_response, NULL);
+			// disarm_motor_command(timeoutTime, process_internally_issued_motor_command_response, NULL);
 		}
 	}
 }

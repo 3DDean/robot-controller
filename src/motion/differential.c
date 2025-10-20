@@ -20,11 +20,11 @@ int differential_driver_send_velocity_commands()
 	// https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
 	float rotationalAdjustment = rotationalVelocity * (differentialDriver.wheelSeparation / 2);
 
-	float leftVelocity = (linearVelocity - rotationalAdjustment) / differentialDriver.wheelCircumference;
-	float rightVelocity = -(linearVelocity + rotationalAdjustment) / differentialDriver.wheelCircumference;
+	float velocities[2] = {
+		(linearVelocity - rotationalAdjustment) / differentialDriver.wheelCircumference,
+		-(linearVelocity + rotationalAdjustment) / differentialDriver.wheelCircumference};
 
-	// motor_set_velocity(differentialDriver.leftMotor, leftVelocity);
-	// motor_set_velocity(differentialDriver.rightMotor, rightVelocity);
+	motor_group_set_motion_targets(&differentialDriver.motorGroup, velocities, sizeof(velocities));
 }
 
 int differential_driver_arm(void *ptr)
@@ -32,8 +32,7 @@ int differential_driver_arm(void *ptr)
 	assert(ptr == NULL);
 	differentialDriver.isArmed = armed_motion_driver;
 
-	// arm_motor(differentialDriver.leftMotor);
-	// arm_motor(differentialDriver.rightMotor);
+	motor_group_arm(&differentialDriver.motorGroup);
 }
 
 int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason)
@@ -42,8 +41,8 @@ int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmed
 	differentialDriver.isArmed = disarmed_motion_driver;
 	differentialDriver.disarmReason = disarmedReason;
 
-	// disarm_motor(differentialDriver.leftMotor);
-	// disarm_motor(differentialDriver.rightMotor);
+	motor_group_disarm(&differentialDriver.motorGroup);
+
 	return command_ok;
 }
 
@@ -170,8 +169,9 @@ int differential_driver_init(void *ptr, buffer_t configBuffer)
 		{
 			differentialDriver.wheelSeparation = config->wheelSeparation;
 			differentialDriver.wheelCircumference = config->wheelCircumference;
-			differentialDriver.leftMotor = config->leftMotor;
-			differentialDriver.rightMotor = config->rightMotor;
+
+			//TODO figure out motor init
+
 		}
 		else
 		{
