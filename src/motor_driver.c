@@ -159,9 +159,6 @@ typedef struct motor_driver
 	int transmissionDmaChannel;
 	int receivingDmaChannel;
 
-	// velocity_packet_t velocity;
-	struct fifo_buffer commandQueue;
-
 	uint8_t maxRetryCount;
 	uint8_t sendAttempts;
 	uint64_t timeoutTime;
@@ -323,39 +320,37 @@ typedef uint8_t motor_command_type_t;
 inline motor_command_t init_motor_command(uint8_t *buffer, motor_command_type_t commandType, motor_command_details_union_t details, uint64_t timeout)
 {
 	motor_command_t command =
-	{
-		.buffer = buffer,
-		.timeout = timeout,
-		.commandType = commandType,
-		.details = details,
-	};
+		{
+			.buffer = buffer,
+			.timeout = timeout,
+			.commandType = commandType,
+			.details = details,
+		};
 
 	return command;
 }
 
 motor_command_t init_single_motor_command(uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userData)
 {
-	motor_command_details_union_t detailsUnion = 
-	{
-		.singleMotor = {
-			.callback = callback,
-			.userData = userData,
-		}
-	};
+	motor_command_details_union_t detailsUnion =
+		{
+			.singleMotor = {
+				.callback = callback,
+				.userData = userData,
+			}};
 
 	return init_motor_command(buffer, single_motor_command, detailsUnion, timeout);
 }
 
 motor_command_t init_multi_motor_command(uint8_t *buffer, uint64_t timeout, uint8_t responseIndex, multi_motor_command_t *commandStructure)
 {
-	motor_command_details_union_t detailsUnion = 
-	{
-		.multiMotor = {
-			.responseIndex = responseIndex,
-			.commandStructure = commandStructure,
-		}
-	};
-	
+	motor_command_details_union_t detailsUnion =
+		{
+			.multiMotor = {
+				.responseIndex = responseIndex,
+				.commandStructure = commandStructure,
+			}};
+
 	return init_motor_command(buffer, multi_motor_command, detailsUnion, timeout);
 }
 
@@ -876,10 +871,6 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 	return 1;
 }
 
-void report_motor_specific_command(motor_driver_t *const motor, void *args, uint32_t size)
-{
-}
-
 /**
  * @brief Process a the response packet
  *
@@ -1052,7 +1043,7 @@ void motor_communication_task(motor_driver_t *motor)
 		}
 		else
 		{
-			//Nothing to do so we can return
+			// Nothing to do so we can return
 			return;
 		}
 
