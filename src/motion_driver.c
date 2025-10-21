@@ -1,5 +1,6 @@
 #include "motion_driver.h"
 #include <stddef.h>
+#include <string.h>
 
 int motion_driver_init(motion_driver_t *driver, uint8_t* args, uint32_t argSize)
 {
@@ -64,46 +65,52 @@ int motion_driver_run_task(motion_driver_t* driver)
 
 int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
-	int result = command_failed_unknown_command;
+	command_result_buffer_t *resultBuffer = (command_result_buffer_t *)get_available_buffer();
+	if (!resultBuffer)
+		return command_failed_buffer_allocation_failed;
+
+	resultBuffer->command = identifier;
+	resultBuffer->state = command_failed_unknown_command;
 
 	union {
 		velocity_target_t velocityTarget;
 		orientation_target_t orientationTarget;
 	} response;
 
-	uint32_t responseSize = 0;
+	uint32_t responseSize = sizeof(command_result_buffer_t);
 
 	switch (identifier)
 	{
 	case arm_motion_controller:
-		result = motion_driver_arm(driver);
+		resultBuffer->state = motion_driver_arm(driver);
 		break;
 	case disarm_motion_controller: {
 		motion_driver_disarm_reason_t *reason = READ_BUFFER(args, motion_driver_disarm_reason_t);
-		result = motion_driver_disarm(driver, *reason);
+		resultBuffer->state = motion_driver_disarm(driver, *reason);
 		break;
 	}
 	case get_motion_controller_velocity_target: {
-		response.velocityTarget = motion_driver_get_velocity(driver);
-
-		result = command_ok;
+		*(velocity_target_t *)resultBuffer->args = motion_driver_get_velocity(driver);
+		responseSize += sizeof(velocity_target_t);
+		resultBuffer->state = command_ok;
 		break;
 	}
 	case set_motion_controller_velocity_target: {
 		velocity_target_t *paremeters = READ_BUFFER(args, velocity_target_t);
-		result = motion_driver_set_velocity(driver, *paremeters);
+		resultBuffer->state = motion_driver_set_velocity(driver, *paremeters);
 		break;
 	}
 	case get_motion_controller_orientation_target: {
-		response.orientationTarget = motion_driver_get_orientation(driver);
+		*(orientation_target_t *)resultBuffer->args = motion_driver_get_orientation(driver);
+		responseSize += sizeof(orientation_target_t);
 
-		result = command_ok;
+		resultBuffer->state = command_ok;
 		break;
 	}
 	case set_motion_controller_orientation_target: {
 		orientation_target_t *target = READ_BUFFER(args, orientation_target_t);
 
-		result = motion_driver_set_orientation(driver, *target);
+		resultBuffer->state = motion_driver_set_orientation(driver, *target);
 		break;
 	}
 
@@ -112,21 +119,23 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		motion_driver_parameter_t *parameter = READ_BUFFER(args, motion_driver_parameter_t);
 		buffer_t parameterData = motion_driver_get_parameter(driver, *parameter);
 
-		result = (parameterData.data) ? command_ok : command_failed_motion_driver_parameter_not_found;
-		report_command_result(cmdData, identifier, result, parameterData.data, parameterData.size);
+		resultBuffer->state = (parameterData.data) ? command_ok : command_failed_motion_driver_parameter_not_found;
 
-		return command_ok;
+		memcpy(resultBuffer->args, parameterData.data, parameterData.size);
+
+		break;
 	}
 	case set_motion_controller_parameter: {
 		motion_driver_parameter_t *parameter = READ_BUFFER(args, motion_driver_parameter_t);
 
-		result = motion_driver_set_parameter(driver, *parameter, args);
+		resultBuffer->state = motion_driver_set_parameter(driver, *parameter, args);
 		break;
 	}
 	default:
-		result = command_failed_unknown_command;
+		resultBuffer->state = command_failed_unknown_command;
 		break;
 	}
 
+	callback(resultBuffer, responseSize, userPtr);
 	return command_ok;
 }
