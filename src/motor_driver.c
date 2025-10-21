@@ -55,8 +55,6 @@ typedef union motor_response_structures motor_response_structures_t;
 
 motor_heartbeat_config_t motorHeartbeat;
 
-struct motor_driver motorDrivers[MOTOR_COUNT];
-
 uint32_t loopCount;
 uint32_t packetErrorCOunt = 0;
 
@@ -370,7 +368,6 @@ void read_buffer(motor_driver_t *const motor)
 
 	for (uint32_t i = 0; i < amountRead; i++)
 	{
-		assert(motor == &motorDrivers[0] || motor == &motorDrivers[1]);
 		uint8_t readChar;
 		read_receiving(motor, &readChar, offset + i);
 		// TODO loop through and add copy data
@@ -758,4 +755,5 @@ uint32_t get_motor_argument_size(uint8_t commandID)
 	case GET_MOTOR_MEASURED_PID_METRICS_COMMAND:
 		return 0;
 	}
+	return 0;
 }
