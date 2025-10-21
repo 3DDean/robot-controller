@@ -262,7 +262,7 @@ void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, mot
 }
 
 
-void motor_heartbeat_callback(motor_command_data_t *commandState, uint32_t size, void *userPtr, uint32_t userData)
+void motor_heartbeat_callback(command_result_buffer_t *commandState, uint32_t size, void *userPtr, uint32_t userData)
 {
 	motor_driver_t *motor = (motor_driver_t *)userPtr;
 
@@ -347,7 +347,7 @@ void motor_response_finished(motor_driver_t *const driver, uint8_t state, void *
 	// const uint8_t motorData = sizeof(union motor_command_response_data);
 	uint8_t nativeCommand = get_motor_packet_command_id(driver->activeCommand.buffer);
 
-	motor_command_data_t *response = (motor_command_data_t *)motor_command_clear_buffer(&driver->activeCommand);
+	command_result_buffer_t *response = (command_result_buffer_t *)motor_command_clear_buffer(&driver->activeCommand);
 
 	response->command = nativeCommand;
 	response->state = state;

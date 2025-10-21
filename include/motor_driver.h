@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <system_config.h>
+#include "command.h"
 
 #define MOTOR_COMMAND_HEADER_SIZE 2
 
@@ -33,16 +34,7 @@ struct motor_heartbeat_config
 
 typedef struct motor_heartbeat_config motor_heartbeat_config_t;
 
-struct motor_command_data
-{
-	uint8_t command;
-	uint8_t state;
-	uint8_t args[];
-};
-
-typedef struct motor_command_data motor_command_data_t;
-
-typedef void (*motor_command_callback_func)(motor_command_data_t *response, uint32_t size, void *userPtr, uint32_t userData);
+typedef void (*motor_command_callback_func)(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData);
 
 // int get_motor_error(uint8_t motorID, uint64_t timeout, motor_command_callback_func callback, void *userData);
 // int get_motor_pid_parameters(uint8_t motorID, feedback_controller_enum_t, uint64_t timeout, motor_command_callback_func callback, void *userData);

@@ -21,10 +21,10 @@ struct motor_group_command_result
 	motor_group_command_callback callback;
 	void *userPtr;
 
-	motor_command_data_t *responses[];
+	command_result_buffer_t *responses[];
 };
 
-#define MOTOR_GROUP_COMMAND_SIZE(MOTOR_COUNT) (sizeof(motor_group_command_result_t) + (sizeof(motor_command_data_t *) * MOTOR_COUNT))
+#define MOTOR_GROUP_COMMAND_SIZE(MOTOR_COUNT) (sizeof(motor_group_command_result_t) + (sizeof(command_result_buffer_t *) * MOTOR_COUNT))
 
 #define MOTOR_GROUP_COMMAND_FIFO_SIZE			   2
 #define MOTOR_GROUP_COMMAND_FIFO_MASK_INDEX(INDEX) (INDEX & (MOTOR_GROUP_COMMAND_FIFO_SIZE - 1))

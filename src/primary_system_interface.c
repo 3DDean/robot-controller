@@ -79,12 +79,12 @@ void update_communication_timeout()
 	systemInterface.psiCommunicationTimeout = timer + systemInterface.psiCommunicationTimeoutTime;
 }
 
-void process_externally_issued_motor_command(motor_command_data_t *buffer, uint32_t size, void *source, uint32_t)
+void process_externally_issued_command(command_result_buffer_t *buffer, uint32_t size, void *source, uint32_t)
 {
 	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, (uint8_t*)buffer, size);
 }
 
-void process_internally_issued_motor_command_response(motor_command_data_t *buffer, uint32_t size, void *source, uint32_t)
+void process_internally_issued_motor_command_response(command_result_buffer_t *buffer, uint32_t size, void *source, uint32_t)
 {
 	deref_buffer((uint8_t*)buffer);
 }

@@ -62,7 +62,7 @@ int motion_driver_run_task(motion_driver_t* driver)
 	return driver->run_task(driver);
 }
 
-int motion_driver_process_command(motion_driver_t *driver, command_data_t cmdData, identifier_t identifier, buffer_iterator_t *args)
+int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
 	int result = command_failed_unknown_command;
 
@@ -128,7 +128,5 @@ int motion_driver_process_command(motion_driver_t *driver, command_data_t cmdDat
 		break;
 	}
 
-	report_command_result(cmdData, identifier, result, (uint8_t *)&response, responseSize);
-	// Return command_ok so command stack doesn't send a second response
 	return command_ok;
 }

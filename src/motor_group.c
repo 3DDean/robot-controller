@@ -44,7 +44,7 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 	}
 }
 
-void motor_group_command_finished_callback(motor_command_data_t *response, uint32_t size, void *userPtr, uint32_t userData)
+void motor_group_command_finished_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
 	motor_group_command_result_t *motorGroupCommand = (motor_group_command_result_t *)userPtr;
 	motorGroupCommand->hasResults = 1 << userData;
