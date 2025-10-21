@@ -150,7 +150,7 @@ int motor_group_set_motion_targets(motor_group_t *motorGroup, float *args, uint3
 		++argItt;
 	} while (argItt != argEnd);
 
-	return motor_group_send_command(motorGroup, SET_MODULATION_METHOD_MOTOR_COMMAND, (uint8_t *)args, argSize, callback, userArgs);
+	return motor_group_send_command(motorGroup, SET_MOTOR_MOTION_TARGET_COMMAND, (uint8_t *)args, argSize, callback, userArgs);
 }
 
 int motor_group_get_control_configs(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs)
