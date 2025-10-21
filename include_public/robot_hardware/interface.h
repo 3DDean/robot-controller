@@ -116,7 +116,7 @@ struct motor_heartbeat_config_packed
 	uint16_t timeoutMS;
 };
 
-typedef struct motor_heartbeat_config_packed motor_heartbeat_config_packed_t ;
+typedef struct motor_heartbeat_config_packed motor_heartbeat_config_packed_t;
 
 struct motor_timeout_config
 {
@@ -179,18 +179,18 @@ typedef struct incorrect_packet_size_details incorrect_packet_size_details_t;
 #define COMMAND_NAMESPACE_MASK	 0xE0
 #define COMMAND_NAMESPACE_OFFSET 0x5
 
-#define GET_COMMAND_NAMESPACE(VALUE) ((VALUE & COMMAND_TABLE_INDEX_MASK) >> COMMAND_TABLE_INDEX_OFFSET)
+#define GET_COMMAND_NAMESPACE(VALUE) ((VALUE & COMMAND_TABLE_INDEX_MASK))
 
 #define COMMAND_TABLE_INDEX_MASK   0x1F
 #define COMMAND_TABLE_INDEX_OFFSET 0x0
 
 #define GET_COMMAND_TABLE_INDEX(VALUE) ((VALUE & COMMAND_TABLE_INDEX_MASK) >> COMMAND_TABLE_INDEX_OFFSET)
 
-//TODO add system configuration mode. 
+// TODO add system configuration mode.
 
 /**
  * @brief COMMAND_IDENTIFIERS
- * 
+ *
  */
 typedef enum command_identifier_enum
 {
@@ -225,7 +225,7 @@ typedef enum command_identifier_enum
 	GET_MEASURED_PID_METRICS_COMMAND_USB = 0x2C,
 
 	GET_MOTOR_HEARTBEAT_CONFIG_USB = 0x2D,
-	SET_MOTOR_HEARTBEAT_CONFIG_USB  = 0x2E,
+	SET_MOTOR_HEARTBEAT_CONFIG_USB = 0x2E,
 
 	GET_MOTOR_TIMEOUT_CONFIG_USB = 0x2F,
 	SET_MOTOR_TIMEOUT_CONFIG_USB = 0x30,
@@ -235,7 +235,7 @@ typedef enum command_identifier_enum
 
 /**
  * @brief Enum of command results
- * 
+ *
  */
 typedef enum command_result
 {
@@ -269,7 +269,6 @@ typedef enum command_result
 	command_failed_capability_missing,
 	command_failed_motion_driver_parameter_not_found,
 
-
 	command_failed_failed_to_allocate_command_group_response
 } command_result_t;
 
@@ -291,7 +290,6 @@ typedef enum timeout_behavior_enum
 	break_motor_on_timeout = 0x2,
 	timeout_behavior_enum_count = 0x3,
 } timeout_behavior_enum;
-
 
 enum hardware_controller_error_numbers
 {
