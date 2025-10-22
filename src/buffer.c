@@ -65,7 +65,8 @@ uint8_t *get_available_buffer()
 
 int reserve_buffers(uint8_t *buffers[], uint32_t size)
 {
-	if (size < fifo_space_available(&availableBuffers))
+	uint8_t spaceAvailable =  fifo_size(&availableBuffers);
+	if (size < spaceAvailable)
 	{
 		for (int i = 0; i < size; i++)
 		{
