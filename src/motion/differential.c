@@ -16,6 +16,17 @@ differential_driver_t differentialDriver;
 
 uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribute__((aligned(MOTOR_RECEIVING_BUFFER_SIZE)));
 
+int motors_in_velocity_control_mode()
+{
+	return differentialDriver.motors[0].motionMethod != velocity_motor_control_motion_control_method &&
+		   differentialDriver.motors[1].motionMethod != velocity_motor_control_motion_control_method;
+}
+
+int motors_velocity_equals_zero()
+{
+	return differentialDriver.motors[0].setPoint != 0 && differentialDriver.motors[1].setPoint != 0;
+}
+
 void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs);
 void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData);
 
@@ -37,6 +48,12 @@ int differential_driver_send_velocity_commands()
 int differential_driver_arm(void *ptr)
 {
 	assert(ptr == NULL);
+
+	if (!motors_in_velocity_control_mode())
+	{
+		return command_failed_incorrect_motion_mode;
+	}
+
 	differentialDriver.isArmed = armed_motion_driver;
 
 	int result = motor_group_arm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, NULL);
@@ -77,6 +94,7 @@ velocity_target_t differential_driver_get_velocity_target(void *ptr)
 int differential_driver_set_velocity_target(void *ptr, velocity_target_t parameters)
 {
 	assert(ptr == NULL);
+	// TODO add check for disarm
 
 	differential_velocity_target_t target = {
 		.linear = parameters.linearVelocity.x,
@@ -190,6 +208,9 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 
 		return 0;
 	}
+
+	differentialDriver.motors[0].setPoint = 0.001f;
+	differentialDriver.motors[1].setPoint = 0.001f;
 	return -1;
 };
 
@@ -199,10 +220,21 @@ int differential_driver_deinit(void *driver)
 
 void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs)
 {
+	bool disarmMotor = false;
 	for (int i = 0; i < 2; i++)
 	{
+		command_result_buffer_t *response = result->responses[i];
+
+		if (response->state != command_ok)
+		{
+			disarmMotor = true;
+		}
+
 		deref_buffer((uint8_t *)result->responses[i]);
 	}
+
+	if (disarmMotor)
+		differential_driver_disarm(NULL, command_error_motor_disarm);
 }
 
 void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData)
@@ -213,7 +245,37 @@ void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void
 
 int differential_driver_run_task(void *driver)
 {
-	return motor_group_run_task(&differentialDriver.motorGroup);
+	int motorGroupTaskResult = motor_group_run_task(&differentialDriver.motorGroup);
+	if (motorGroupTaskResult == command_ok)
+	{
+		if (differentialDriver.isArmed == disarmed_motion_driver)
+		{
+			if (!motors_velocity_equals_zero())
+			{
+				float zeroVelocity[2] = {
+					0.0f,
+					0.0f};
+
+				int setMotionControl = motor_group_set_motion_targets(&differentialDriver.motorGroup, zeroVelocity, sizeof(zeroVelocity), differential_driver_motor_group_callback, NULL);
+
+				return setMotionControl;
+			}
+			else if (!motors_in_velocity_control_mode())
+			{
+				motion_method_t motionMethods[2] = {
+					velocity_motor_control_motion_control_method,
+					velocity_motor_control_motion_control_method};
+
+				int setMotionControl = motor_group_set_motion_control_method(&differentialDriver.motorGroup, motionMethods, sizeof(motionMethods), differential_driver_motor_group_callback, NULL);
+
+				return setMotionControl;
+			}
+		}
+
+		// TODO check
+	}
+
+	return motorGroupTaskResult;
 }
 
 motion_driver_t differentialMotionDriver = {

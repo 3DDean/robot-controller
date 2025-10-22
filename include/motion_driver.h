@@ -27,6 +27,8 @@ enum motion_driver_disarm_reason_enum
 	configuration_change_motion_driver_disarmed,
 	low_voltage_motion_driver_disarm,
 	heartbeat_failure_motion_driver_disarm,
+
+	command_error_motor_disarm,
 };
 
 typedef uint8_t motion_driver_disarm_reason_t;
