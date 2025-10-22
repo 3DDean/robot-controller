@@ -125,7 +125,7 @@ void write_packet(uint8_t *buffer, uint8_t commandID, const void *const data, ui
 
 void copy_packet(uint8_t *src, uint8_t *dst)
 {
-	uint8_t size = get_motor_packet_total_size(src);
+	uint8_t size = get_motor_packet_total_size((motor_command_packet_t*)src);
 	memcpy(dst, src, size);
 }
 
@@ -134,7 +134,7 @@ inline motor_command_t init_motor_command(uint8_t *buffer, motor_command_callbac
 {
 	motor_command_t command =
 		{
-			.buffer = buffer,
+			.buffer = (motor_command_packet_t*)buffer,
 			.timeout = timeout,
 			.callback = callback,
 			.userData = userData,
@@ -145,7 +145,7 @@ inline motor_command_t init_motor_command(uint8_t *buffer, motor_command_callbac
 
 uint8_t *motor_zero_out_command(motor_command_t *command)
 {
-	uint8_t *buffer = command->buffer;
+	uint8_t *buffer = (uint8_t *)command->buffer;
 	command->buffer = 0;
 	command->timeout = 0;
 
@@ -332,7 +332,7 @@ int motor_resend_active_command(motor_driver_t *motor)
 
 uint8_t *motor_command_clear_buffer(motor_command_t *command)
 {
-	uint8_t *buffer = command->buffer;
+	uint8_t *buffer = (uint8_t*)command->buffer;
 	command->buffer = NULL;
 	return buffer;
 }
@@ -343,7 +343,7 @@ void motor_response_finished(motor_driver_t *const driver, uint8_t state, void *
 
 	assert(size < BUFFER_MAX_SIZE - MOTOR_COMMAND_HEADER_SIZE);
 	// const uint8_t motorData = sizeof(union motor_command_response_data);
-	uint8_t nativeCommand = get_motor_packet_command_id(driver->activeCommand.buffer);
+	uint8_t nativeCommand = driver->activeCommand.buffer->commandId;
 
 	command_result_buffer_t *response = (command_result_buffer_t *)motor_command_clear_buffer(&driver->activeCommand);
 
@@ -430,14 +430,14 @@ int motor_response_data_corruption_check(motor_driver_t *const motor)
 {
 	// The firmware of the motor computes the checksum with the syncword set to zero
 	*motor->responseBuffer = 0;
-	const uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer) + 2;
+	const uint8_t dataSize = get_motor_packet_data_size((motor_command_packet_t*)motor->responseBuffer) + 2;
 
 	const uint16_t calculatedChecksum = compute_crc_checksum(motor->responseBuffer, dataSize);
-	const uint16_t packetCheckSum = get_motor_packet_checksum(motor->responseBuffer);
+	const uint16_t packetCheckSum = get_motor_packet_checksum((motor_command_packet_t*)motor->responseBuffer);
 
 	if (calculatedChecksum != packetCheckSum)
 	{
-		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand.buffer);
+		const uint8_t sentCommandID =  motor->activeCommand.buffer->commandId;
 
 		if (motor_resend_active_command(motor))
 			return 0;
@@ -458,13 +458,11 @@ int motor_response_data_corruption_check(motor_driver_t *const motor)
  */
 int motor_response_correct_matching_id_check(motor_driver_t *const motor)
 {
-	const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand.buffer);
-	const uint8_t receivedCommandID = get_motor_packet_command_id(motor->responseBuffer);
+	const uint8_t sentCommandID = motor->activeCommand.buffer->commandId;
+	const uint8_t receivedCommandID = get_motor_packet_command_id((motor_command_packet_t*)motor->responseBuffer);
 
 	if (sentCommandID != receivedCommandID)
 	{
-		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand.buffer);
-
 		uint8_t errorDetails[2] =
 			{
 				sentCommandID,
@@ -486,10 +484,10 @@ int motor_response_correct_matching_id_check(motor_driver_t *const motor)
  */
 int motor_response_execution_state_check(motor_driver_t *const motor)
 {
-	const uint8_t state = get_motor_response_packet_command_state(motor->responseBuffer);
+	const uint8_t state = get_motor_response_packet_command_state((motor_response_packet_t*)motor->responseBuffer);
 	if (state != 0)
 	{
-		const uint8_t sentCommandID = get_motor_packet_command_id(motor->activeCommand.buffer);
+		const uint8_t sentCommandID = motor->activeCommand.buffer->commandId;
 
 		uint8_t errorDetails[1] = {state};
 		motor_response_finished(motor, command_failed_execution_state_not_ok, errorDetails, sizeof(errorDetails));
@@ -508,10 +506,10 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
  */
 void motor_response_process_command(motor_driver_t *const motor)
 {
-	uint8_t commandID = get_motor_packet_command_id(motor->activeCommand.buffer);
+	uint8_t commandID = motor->activeCommand.buffer->commandId;
 
-	uint8_t dataSize = get_motor_packet_data_size(motor->responseBuffer);
-	uint8_t *dataStart = get_motor_response_packet_data(motor->responseBuffer);
+	uint8_t dataSize = get_motor_packet_data_size((motor_command_packet_t*)motor->responseBuffer);
+	uint8_t *dataStart = get_motor_response_packet_data((motor_response_packet_t*)motor->responseBuffer);
 
 	motor_response_structures_t response;
 
@@ -550,11 +548,11 @@ void motor_response_process_command(motor_driver_t *const motor)
 	case SET_MODULATION_METHOD_MOTOR_COMMAND:
 		// response.command = SET_MODULATION_METHOD_MOTOR_USB;
 		// Update
-		motor->modulationMethod = get_motor_response_packet_command_state(motor->activeCommand.buffer);
+		motor->modulationMethod = motor->activeCommand.buffer->args[0];
 		break;
 	case SET_MOTION_METHOD_MOTOR_COMMAND:
 		// response.command = SET_MOTION_CONTROL_METHOD_COMMAND_USB;
-		motor->motionMethod = get_motor_response_packet_command_state(motor->activeCommand.buffer);
+		motor->motionMethod = motor->activeCommand.buffer->args[0];
 		break;
 
 	case GET_MOTOR_PID_PARAMETERS_COMMAND: {
@@ -635,6 +633,14 @@ void motor_response_process_command(motor_driver_t *const motor)
 	}
 	case SET_MOTOR_TIMEOUT_CONFIG: {
 		break;
+	}
+	case SET_MOTOR_MOTION_TARGET_COMMAND:{
+		// fixed_point* valuePtr = 
+		fixed_point value = 0;
+		memcpy(&value, motor->activeCommand.buffer->args, sizeof(value));
+		float setpoint = fixed_to_float(value);
+		motor->setPointChange = motor->setPoint - setpoint;
+		motor->setPoint = setpoint;
 	}
 	}
 

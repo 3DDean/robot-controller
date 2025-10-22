@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <system_config.h>
 #include "command.h"
+#include "motor_packet.h"
 
 #define MOTOR_COMMAND_HEADER_SIZE 2
 
@@ -78,7 +79,7 @@ typedef union motor_arguments motor_arguments_t;
 struct motor_command
 {
 	uint64_t timeout;
-	uint8_t *buffer;
+	motor_command_packet_t *buffer;
 
 	motor_command_callback_func callback;
 	void *userPtr;

@@ -104,16 +104,38 @@ typedef struct
 	fixed_point startValue;
 } pid_performance_metrics_gd32_native;
 
+//motor_command_packet and motor_response_packet should be mostly interchangable
+struct motor_command_packet
+{
+	syncword_t syncword;
+	uint8_t size;
+	uint8_t commandId;
+	uint8_t args[];
+};
+
+typedef struct motor_command_packet motor_command_packet_t;
+
+struct motor_response_packet
+{
+	syncword_t syncword;
+	uint8_t size;
+	uint8_t commandId;
+	uint8_t result;
+	uint8_t args[];
+};
+
+typedef struct motor_response_packet motor_response_packet_t;
+
 #pragma pack()
 
-inline uint8_t get_motor_packet_data_size(uint8_t *ptr)
+inline uint8_t get_motor_packet_data_size(motor_command_packet_t *ptr)
 {
 	motor_packet_header_t *packetHeader = (motor_packet_header_t *)ptr;
 
 	return packetHeader->size;
 }
 
-inline uint8_t get_motor_packet_total_size(uint8_t *ptr)
+inline uint8_t get_motor_packet_total_size(motor_command_packet_t *ptr)
 {
 	const uint8_t dataSize = get_motor_packet_data_size(ptr);
 
@@ -122,28 +144,27 @@ inline uint8_t get_motor_packet_total_size(uint8_t *ptr)
 	return dataSize + headerSize + sizeof(motor_checksum_t);
 }
 
-inline uint8_t get_motor_packet_command_id(uint8_t *ptr)
+inline uint8_t get_motor_packet_command_id(motor_command_packet_t *ptr)
 {
 	motor_packet_header_t *packetHeader = (motor_packet_header_t *)ptr;
 	return packetHeader->commandId;
 }
 
-inline uint16_t get_motor_packet_checksum(uint8_t *ptr)
+inline uint16_t get_motor_packet_checksum(motor_command_packet_t *ptr)
 {
 	uint8_t dataSize = get_motor_packet_data_size(ptr);
-	uint8_t *crcPtr = ptr + dataSize + 2;
+	uint8_t *crcPtr = (uint8_t*)ptr + dataSize + 2;
 	return *((uint16_t *)(crcPtr));
 }
 
-inline uint8_t get_motor_response_packet_command_state(uint8_t *ptr)
+inline uint8_t get_motor_response_packet_command_state(motor_response_packet_t *ptr)
 {
-	uint8_t *statusPtr = sizeof(motor_packet_header_t) + ptr;
-	return *statusPtr;
+	return ptr->result;
 }
 
-inline uint8_t *get_motor_response_packet_data(uint8_t *ptr)
+inline uint8_t *get_motor_response_packet_data(motor_response_packet_t *ptr)
 {
-	return sizeof(motor_packet_header_t) + ptr + 1;
+	return ptr->args;
 }
 
 
