@@ -1,7 +1,7 @@
 #ifndef MOTOR_PACKET_INCLUDE
 #define MOTOR_PACKET_INCLUDE
-#include <stdint.h>
 #include "common/fixed_point.h"
+#include <stdint.h>
 
 #define MOTOR_PACKET_SYNCWORD '/'
 typedef uint8_t syncword_t;
@@ -33,7 +33,6 @@ typedef struct motor_state_gd32_native
 	int32_t odometry;
 } motor_state_gd32_native;
 
-
 enum feedback_controller_enum
 {
 	direct_current_feedback_controller,
@@ -50,7 +49,7 @@ typedef struct
 	fixed_point max;
 } limit_packed_gd32_native;
 
-typedef struct 
+typedef struct
 {
 	// Kp
 	fixed_point proportionalGain;
@@ -166,8 +165,5 @@ inline uint8_t *get_motor_response_packet_data(motor_response_packet_t *ptr)
 {
 	return ptr->args;
 }
-
-
-
 
 #endif
