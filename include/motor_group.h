@@ -16,6 +16,7 @@ typedef void (*motor_group_command_callback)(motor_group_command_result_t *, voi
 struct motor_group_command_result
 {
 	uint16_t hasResults;
+
 	uint8_t commandID;
 
 	motor_group_command_callback callback;
@@ -26,7 +27,7 @@ struct motor_group_command_result
 
 #define MOTOR_GROUP_COMMAND_SIZE(MOTOR_COUNT) (sizeof(motor_group_command_result_t) + (sizeof(command_result_buffer_t *) * MOTOR_COUNT))
 
-#define MOTOR_GROUP_COMMAND_FIFO_SIZE			   2
+#define MOTOR_GROUP_COMMAND_FIFO_SIZE			   4
 #define MOTOR_GROUP_COMMAND_FIFO_MASK_INDEX(INDEX) (INDEX & (MOTOR_GROUP_COMMAND_FIFO_SIZE - 1))
 
 struct motor_group_command_fifo
@@ -42,6 +43,7 @@ typedef struct motor_group_command_fifo motor_group_command_fifo_t;
 struct motor_group
 {
 	uint8_t count;
+	uint16_t resultFinishedMask;
 
 	motor_group_command_fifo_t commandFIFO;
 

@@ -1,8 +1,8 @@
 #include "motor_group.h"
-#include "motor_driver.h"
 #include "buffer.h"
 #include "common/fixed_point.h"
 #include "hardware/powman.h"
+#include "motor_driver.h"
 
 #include <assert.h>
 #include <hardware/structs/interp.h>
@@ -29,6 +29,11 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 		.heartbeatFailureCallback = heartbeatFailureCallback,
 		.heartbeatFailureUserData = heartbeatFailureUsrPtr,
 	};
+	group->resultFinishedMask = 0;
+	for (int i = 0; i < motorCount; i++)
+	{
+		group->resultFinishedMask |= 1 << i;
+	}
 
 	for (int i = 0; i < motorCount; i++)
 	{
@@ -47,7 +52,7 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 void motor_group_command_finished_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
 	motor_group_command_result_t *motorGroupCommand = (motor_group_command_result_t *)userPtr;
-	motorGroupCommand->hasResults = 1 << userData;
+	motorGroupCommand->hasResults |= 1 << userData;
 	motorGroupCommand->responses[userData] = response;
 }
 
@@ -76,6 +81,7 @@ int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const
 	const uint32_t size = get_motor_argument_size(commandID);
 
 	assert(size * motorCount == argSize);
+	assert(callback);
 
 	for (int i = 0; i < motorCount; i++)
 	{
@@ -174,6 +180,22 @@ int motor_group_run_task(motor_group_t *motorGroup)
 	{
 		motor_communication_task(&motorGroup->motors[i]);
 	}
+
+	if (motorGroup->commandFIFO.head != motorGroup->commandFIFO.tail)
+	{
+		uint32_t motorGroupIndex = MOTOR_GROUP_COMMAND_FIFO_MASK_INDEX(motorGroup->commandFIFO.head);
+		motor_group_command_result_t *result = motorGroup->commandFIFO.command[motorGroupIndex];
+		if (result->hasResults == motorGroup->resultFinishedMask)
+		{
+			motor_group_command_callback callback = result->callback;
+			assert(callback);
+			result->callback = NULL;
+
+			callback(result, result->userPtr);
+			motorGroup->commandFIFO.head++;
+		}
+	}
+
 	return 0;
 }
 
