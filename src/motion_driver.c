@@ -81,33 +81,33 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 
 	switch (identifier)
 	{
-	case arm_motion_controller:
+	case ARM_MOTION_DRIVER:
 		resultBuffer->state = motion_driver_arm(driver);
 		break;
-	case disarm_motion_controller: {
+	case DISARM_MOTION_DRIVER: {
 		motion_driver_disarm_reason_t *reason = READ_BUFFER(args, motion_driver_disarm_reason_t);
 		resultBuffer->state = motion_driver_disarm(driver, *reason);
 		break;
 	}
-	case get_motion_controller_velocity_target: {
+	case GET_VELOCITY_TARGET_MOTION_DRIVER: {
 		*(velocity_target_t *)resultBuffer->args = motion_driver_get_velocity(driver);
 		responseSize += sizeof(velocity_target_t);
 		resultBuffer->state = command_ok;
 		break;
 	}
-	case set_motion_controller_velocity_target: {
+	case SET_VELOCITY_TARGET_MOTION_DRIVER: {
 		velocity_target_t *paremeters = READ_BUFFER(args, velocity_target_t);
 		resultBuffer->state = motion_driver_set_velocity(driver, *paremeters);
 		break;
 	}
-	case get_motion_controller_orientation_target: {
+	case GET_ORIENTATION_TARGET_MOTION_DRIVER: {
 		*(orientation_target_t *)resultBuffer->args = motion_driver_get_orientation(driver);
 		responseSize += sizeof(orientation_target_t);
 
 		resultBuffer->state = command_ok;
 		break;
 	}
-	case set_motion_controller_orientation_target: {
+	case SET_ORIENTATION_TARGET_MOTION_DRIVER: {
 		orientation_target_t *target = READ_BUFFER(args, orientation_target_t);
 
 		resultBuffer->state = motion_driver_set_orientation(driver, *target);
@@ -115,7 +115,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 
 	// Atypical return path due to getting buffer_t
-	case get_motion_controller_parameter: {
+	case GET_MOTION_DRIVER_PARAMETER: {
 		motion_driver_parameter_t *parameter = READ_BUFFER(args, motion_driver_parameter_t);
 		buffer_t parameterData = motion_driver_get_parameter(driver, *parameter);
 
@@ -125,12 +125,15 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 
 		break;
 	}
-	case set_motion_controller_parameter: {
+	case SET_MOTION_DRIVER_PARAMETER: {
 		motion_driver_parameter_t *parameter = READ_BUFFER(args, motion_driver_parameter_t);
 
 		resultBuffer->state = motion_driver_set_parameter(driver, *parameter, args);
 		break;
 	}
+	case GET_MOTION_DRIVER_TIMEOUT_CONFIG:
+	case SET_MOTION_DRIVER_TIMEOUT_CONFIG:
+	
 	default:
 		resultBuffer->state = command_failed_unknown_command;
 		break;

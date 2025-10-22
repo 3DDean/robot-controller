@@ -4,10 +4,13 @@
 #include "buffer.h"
 #include "fifo_buffer.h"
 #include "hardware/powman.h"
+#include "motion_driver.h"
 #include "motor_driver.h"
 #include "system_config.h"
 #include "usb_common.h"
 #include "usb_driver.h"
+
+extern motion_driver_t *motionDriver;
 
 struct buffer_t primarySystemInterfaceCommandBacklog[4];
 
@@ -81,14 +84,20 @@ void update_communication_timeout()
 
 void process_externally_issued_command(command_result_buffer_t *buffer, uint32_t size, void *source, uint32_t)
 {
-	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, (uint8_t*)buffer, size);
+	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, (uint8_t *)buffer, size);
+}
+
+void process_externally_issued_motor_command2(command_result_buffer_t *buffer, uint32_t size, void *source)
+{
+	submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, (uint8_t *)buffer, size);
 }
 
 void process_internally_issued_motor_command_response(command_result_buffer_t *buffer, uint32_t size, void *source, uint32_t)
 {
-	deref_buffer((uint8_t*)buffer);
+	deref_buffer((uint8_t *)buffer);
 }
 
+uint8_t commandNamespace;
 void primary_system_interface_task()
 {
 	uint32_t timeout = 100;
@@ -135,23 +144,38 @@ void primary_system_interface_task()
 			}
 			else
 			{
-				uint32_t commandSize = command_table[commandTableIndex].commandSize;
-				if (commandSize != currentBuffer.size)
-				{
-					incorrect_packet_size_details_t details =
-						{
-							.receivedSize = currentBuffer.size,
-							.requiredSize = commandSize,
-						};
+				// uint32_t commandSize = command_table[][commandTableIndex].commandSize;
+				// if (commandSize != currentBuffer.size)
+				// {
+				// 	incorrect_packet_size_details_t details =
+				// 		{
+				// 			.receivedSize = currentBuffer.size,
+				// 			.requiredSize = commandSize,
+				// 		};
 
-					report_system_response(currentBuffer.data, command_failed_incorrect_packet_size, &details, sizeof(details));
-					continue;
-				}
+				// 	report_system_response(currentBuffer.data, command_failed_incorrect_packet_size, &details, sizeof(details));
+				// 	continue;
+				// }
 			}
 		}
 
-		motor_command_callback_func callback = process_externally_issued_motor_command;
+		// motor_command_callback_func callback = process_externally_issued_motor_command;
 		void *userData = NULL;
+		commandNamespace = GET_COMMAND_NAMESPACE(header->identifier);
+		result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
+		// switch (commandNamespace)
+		// {
+		// case system_control_command:
+		// 	result = -1;
+
+		// 	break;
+		// case motor_driver_command:
+		// 	result = -1;
+		// 	break;
+		// case motion_driver_command:
+			
+		// 	break;
+		// }
 
 		// switch (header->identifier)
 		// {

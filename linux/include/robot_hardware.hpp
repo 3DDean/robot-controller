@@ -67,7 +67,7 @@ struct motor_hardware
 
 	int arm_motor()
 	{
-		command_response response = send_command(ARM_MOTOR_COMMAND_USB);
+		command_response response = send_command(ARM_MOTION_DRIVER);
 
 		if (response.transferred == 0)
 			return command_transfer_failed;
@@ -79,7 +79,7 @@ struct motor_hardware
 
 	int disarm_motor()
 	{
-		command_response response = send_command(DISARM_MOTOR_COMMAND_USB);
+		command_response response = send_command(DISARM_MOTION_DRIVER);
 		if (response.transferred == 0)
 			return command_transfer_failed;
 
@@ -115,7 +115,7 @@ struct motor_hardware
 
 	int set_velocity(float linear, float rotational)
 	{
-		command_response response = send_command(SET_VELOCITY_COMMAND_USB, velocity_target_t{
+		command_response response = send_command(SET_VELOCITY_TARGET_MOTION_DRIVER, velocity_target_t{
 																		   {linear, 0, 0},
 																		   {0, 0, rotational}});
 

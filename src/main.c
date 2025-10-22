@@ -98,7 +98,7 @@ void init_uart()
 	}
 }
 
-static motion_driver_t *motionDriver;
+motion_driver_t *motionDriver;
 
 void init_motion_driver()
 {

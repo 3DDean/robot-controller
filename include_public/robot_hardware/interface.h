@@ -187,6 +187,12 @@ typedef struct incorrect_packet_size_details incorrect_packet_size_details_t;
 #define GET_COMMAND_TABLE_INDEX(VALUE) ((VALUE & COMMAND_TABLE_INDEX_MASK) >> COMMAND_TABLE_INDEX_OFFSET)
 
 // TODO add system configuration mode.
+enum command_namespace
+{
+	system_control_command = 0x0 << COMMAND_NAMESPACE_OFFSET,
+	motor_driver_command = 0x1 << COMMAND_NAMESPACE_OFFSET,
+	motion_driver_command = 0x2 << COMMAND_NAMESPACE_OFFSET,
+};
 
 /**
  * @brief COMMAND_IDENTIFIERS
@@ -194,20 +200,19 @@ typedef struct incorrect_packet_size_details incorrect_packet_size_details_t;
  */
 typedef enum command_identifier_enum
 {
-	ARM_MOTION_DRIVER,
-	DISARM_MOTION_DRIVER,
+	ARM_MOTION_DRIVER = 0x0 | motion_driver_command,
+	DISARM_MOTION_DRIVER = 0x1 | motion_driver_command,
 
-	SET_VELOCITY_TARGET_MOTION_DRIVER,
-	GET_VELOCITY_TARGET_MOTION_DRIVER,
-	SET_ORIENTATION_TARGET_MOTION_DRIVER,
-	GET_ORIENTATION_TARGET_MOTION_DRIVER,
+	SET_VELOCITY_TARGET_MOTION_DRIVER = 0x2 | motion_driver_command,
+	GET_VELOCITY_TARGET_MOTION_DRIVER = 0x3 | motion_driver_command,
+	SET_ORIENTATION_TARGET_MOTION_DRIVER = 0x4 | motion_driver_command,
+	GET_ORIENTATION_TARGET_MOTION_DRIVER = 0x5 | motion_driver_command,
 
-	SET_MOTION_DRIVER_PARAMETER,
-	GET_MOTION_DRIVER_PARAMETER,
+	SET_MOTION_DRIVER_PARAMETER = 0x6 | motion_driver_command,
+	GET_MOTION_DRIVER_PARAMETER = 0x7 | motion_driver_command,
 
-	SET_MOTION_DRIVER_TIMEOUT_CONFIG,
-	GET_MOTION_DRIVER_TIMEOUT_CONFIG,
-
+	SET_MOTION_DRIVER_TIMEOUT_CONFIG = 0x8 | motion_driver_command,
+	GET_MOTION_DRIVER_TIMEOUT_CONFIG = 0x9 | motion_driver_command,
 
 	// ARM_MOTOR_COMMAND_USB = 0x20,
 	// DISARM_MOTOR_COMMAND_USB = 0x21,
