@@ -65,12 +65,17 @@ motor_group_command_result_t *get_motor_group_command(motor_group_t *group)
 	if (result->callback)
 		return NULL;
 
-	++group->commandFIFO.tail;
 	return result;
+}
+
+void reserve_motor_group_command(motor_group_t *group)
+{
+	++group->commandFIFO.tail;
 }
 
 int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const uint8_t *const args, uint32_t argSize, motor_group_command_callback callback, void *userPtr)
 {
+	// TODO reorganize
 	motor_group_command_result_t *command = get_motor_group_command(motorGroup);
 	if (!command)
 		return command_failed_failed_to_allocate_command_group_response;
@@ -93,6 +98,7 @@ int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const
 	if (!reserve_buffers(commandBuffers, motorCount))
 		return command_failed_buffer_allocation_failed;
 
+	reserve_motor_group_command(motorGroup);
 	for (int i = 0; i < motorCount; i++)
 	{
 		const uint8_t *const argPtr = args + i * size;
