@@ -30,22 +30,7 @@ int motors_velocity_equals_zero()
 void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs);
 void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData);
 
-int differential_driver_send_velocity_commands()
-{
-	float linearVelocity = differentialDriver.velocityTarget.linear;
-	float rotationalVelocity = differentialDriver.velocityTarget.rotational;
-	// Originally modified from
-	// https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
-	float rotationalAdjustment = rotationalVelocity * (differentialDriver.wheelSeparation / 2);
-
-	float velocities[2] = {
-		(linearVelocity - rotationalAdjustment) / differentialDriver.wheelCircumference,
-		-(linearVelocity + rotationalAdjustment) / differentialDriver.wheelCircumference};
-
-	return motor_group_set_motion_targets(&differentialDriver.motorGroup, velocities, sizeof(velocities), differential_driver_motor_group_callback, NULL);
-}
-
-int differential_driver_arm(void *ptr)
+int differential_driver_arm(void *ptr, command_callback_data_t *callbackData)
 {
 	assert(ptr == NULL);
 
@@ -56,21 +41,24 @@ int differential_driver_arm(void *ptr)
 
 	differentialDriver.isArmed = armed_motion_driver;
 
-	int result = motor_group_arm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, NULL);
+	int result = motor_group_arm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, callbackData);
 	if (result == command_ok)
 		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
 
 	return result;
 }
 
-int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason)
+int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason, command_callback_data_t *callbackData)
 {
 	assert(ptr == NULL);
-	differentialDriver.isArmed = disarmed_motion_driver;
-	differentialDriver.disarmReason = disarmedReason;
+	if (differentialDriver.isArmed != disarmed_motion_driver)
+	{
+		differentialDriver.isArmed = disarmed_motion_driver;
+		differentialDriver.disarmReason = disarmedReason;
 
-	motor_group_disarm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, NULL);
-	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
+		motor_group_disarm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, callbackData);
+		motor_group_disable_heartbeat(&differentialDriver.motorGroup);
+	}
 	return command_ok;
 }
 
@@ -91,21 +79,29 @@ velocity_target_t differential_driver_get_velocity_target(void *ptr)
 	return target;
 }
 
-int differential_driver_set_velocity_target(void *ptr, velocity_target_t parameters)
+int differential_driver_set_velocity_target(void *ptr, velocity_target_t parameters, command_callback_data_t *callbackData)
 {
 	assert(ptr == NULL);
-	// TODO add check for disarm
 
 	differential_velocity_target_t target = {
 		.linear = parameters.linearVelocity.x,
 		.rotational = parameters.rotationalVelocity.z,
 	};
 
+	// This propably shouldn't be assigned here as on an error target velocity isn't set
 	differentialDriver.velocityTarget = target;
 
-	differential_driver_send_velocity_commands();
+	float linearVelocity = parameters.linearVelocity.x;
+	float rotationalVelocity = parameters.rotationalVelocity.z;
+	// Originally modified from
+	// https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
+	float rotationalAdjustment = rotationalVelocity * (differentialDriver.wheelSeparation / 2);
 
-	return command_ok;
+	float velocities[2] = {
+		(linearVelocity - rotationalAdjustment) / differentialDriver.wheelCircumference,
+		-(linearVelocity + rotationalAdjustment) / differentialDriver.wheelCircumference};
+
+	return motor_group_set_motion_targets(&differentialDriver.motorGroup, velocities, sizeof(velocities), differential_driver_motor_group_callback, callbackData);
 }
 
 orientation_target_t differential_driver_get_orientation_target(void *ptr)
@@ -116,7 +112,7 @@ orientation_target_t differential_driver_get_orientation_target(void *ptr)
 
 	return orientation;
 }
-int differential_driver_set_orientation_target(void *ptr, orientation_target_t parameters)
+int differential_driver_set_orientation_target(void *ptr, orientation_target_t parameters, command_callback_data_t *callbackData)
 {
 	return command_failed_capability_missing;
 }
@@ -139,6 +135,7 @@ buffer_t differential_driver_paremeter_lookup(differential_driver_t *driver, dif
 	return data;
 }
 
+// I don't like this implementation
 buffer_t differential_driver_get_parameter(void *ptr, motion_driver_parameter_t identifier)
 {
 	assert(ptr == NULL);
@@ -220,13 +217,29 @@ int differential_driver_deinit(void *driver)
 
 void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs)
 {
+	command_callback_data_t *callbackData = (command_callback_data_t *)userArgs;
+
 	bool disarmMotor = false;
+	if (userArgs)
+	{
+		callbackData->results->command = result->commandID;
+		callbackData->results->state = command_ok;
+	}
+
 	for (int i = 0; i < 2; i++)
 	{
 		command_result_buffer_t *response = result->responses[i];
-
-		if (response->state != command_ok)
+		uint8_t commandState = response->state;
+		if (userArgs)
 		{
+			callbackData->results->args[i] = commandState;
+			// TODO add copy for command arg details
+		}
+
+		if (commandState != command_ok)
+		{
+			if (userArgs)
+				callbackData->results->state = command_failed_motion_driver_motor_error;
 			disarmMotor = true;
 		}
 
@@ -234,12 +247,15 @@ void differential_driver_motor_group_callback(motor_group_command_result_t *resu
 	}
 
 	if (disarmMotor)
-		differential_driver_disarm(NULL, command_error_motor_disarm);
+		differential_driver_disarm(NULL, command_error_motor_disarm, NULL);
+
+	if (userArgs)
+		run_callback(callbackData);
 }
 
 void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData)
 {
-	int result = differential_driver_disarm(NULL, heartbeat_failure_motion_driver_disarm);
+	int result = differential_driver_disarm(NULL, heartbeat_failure_motion_driver_disarm, NULL);
 	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
 }
 

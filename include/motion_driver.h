@@ -55,14 +55,14 @@ struct motion_driver
 	int (*init)(void *, uint8_t *args, uint32_t argSize);
 	int (*deinit)(void *);
 
-	int (*arm)(void *);
-	int (*disarm)(void *, motion_driver_disarm_reason_t);
+	int (*arm)(void *, command_callback_data_t*);
+	int (*disarm)(void *, motion_driver_disarm_reason_t, command_callback_data_t*);
 
 	velocity_target_t (*get_velocity_target)(void *);
-	int (*set_velocity_target)(void *, velocity_target_t);
+	int (*set_velocity_target)(void *, velocity_target_t, command_callback_data_t*);
 
 	orientation_target_t (*get_orientation_target)(void *);
-	int (*set_orientation_target)(void *, orientation_target_t);
+	int (*set_orientation_target)(void *, orientation_target_t, command_callback_data_t*);
 
 	buffer_t (*get_parameter)(void *, motion_driver_parameter_t param);
 	int (*set_parameter)(void *, motion_driver_parameter_t param, buffer_iterator_t *parameter);
@@ -94,14 +94,14 @@ enum motion_command
 int motion_driver_init(motion_driver_t *driver, uint8_t *args, uint32_t argSize);
 int motion_driver_deinit(motion_driver_t *driver);
 
-int motion_driver_arm(motion_driver_t *driver);
-int motion_driver_disarm(motion_driver_t *driver, motion_driver_disarm_reason_t reason);
+int motion_driver_arm(motion_driver_t *driver, command_callback_data_t* callbackData);
+int motion_driver_disarm(motion_driver_t *driver, motion_driver_disarm_reason_t reason, command_callback_data_t* callbackData);
 
 velocity_target_t motion_driver_get_velocity(motion_driver_t *driver);
-int motion_driver_set_velocity(motion_driver_t *driver, velocity_target_t parameters);
+int motion_driver_set_velocity(motion_driver_t *driver, velocity_target_t parameters, command_callback_data_t* callbackData);
 
 orientation_target_t motion_driver_get_orientation(motion_driver_t *driver);
-int motion_driver_set_orientation(motion_driver_t *driver, orientation_target_t parameters);
+int motion_driver_set_orientation(motion_driver_t *driver, orientation_target_t parameters, command_callback_data_t* callbackData);
 
 buffer_t motion_driver_get_parameter(motion_driver_t *driver, motion_driver_parameter_t identifier);
 int motion_driver_set_parameter(motion_driver_t *driver, motion_driver_parameter_t identifier, buffer_iterator_t *paremeter);

@@ -5,6 +5,8 @@
 
 #define BUFFER_COUNT 16
 
+#define CALLBACK_STORAGE_SLOTS 8
+
 // Number of motors on the system
 #define MOTOR_COUNT 2
 

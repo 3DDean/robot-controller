@@ -11,6 +11,7 @@
 #include "device/usbd_pvt.h"
 #include "tusb.h"
 
+#include "command.h"
 #include "dma.h"
 #include "hardware/powman.h"
 #include "i2c.h"
@@ -119,6 +120,7 @@ int main()
 	init_primary_system_interface();
 	uart_handler_init();
 	init_buffer();
+	init_command_callback_slots();
 	init_uart();
 	init_motion_driver();
 	powman_timer_start();
