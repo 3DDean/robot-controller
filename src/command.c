@@ -68,8 +68,6 @@ int allocate_command_callback(command_callback_data_t **callbackSlot, command_fi
 
 void release_command_callback(command_callback_data_t *callbackSlot)
 {
-	deref_buffer((uint8_t *)callbackSlot->results);
-
 	release_callback_slot(callbackSlot);
 }
 
