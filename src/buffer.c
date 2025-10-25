@@ -43,6 +43,8 @@ void deref_buffer(uint8_t *ptr)
 	assert(buffers[0] <= ptr && ptr < bufferEnd);
 	uint32_t size = ptr - buffers[0];
 	uint32_t bufferIndex = size / BUFFER_MAX_SIZE;
+	//Double free
+	assert(referenceCounter[bufferIndex] != 0);
 
 	if (--referenceCounter[bufferIndex] == 0)
 	{
