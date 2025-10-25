@@ -43,7 +43,10 @@ int differential_driver_arm(void *ptr, command_callback_data_t *callbackData)
 
 	int result = motor_group_arm(&differentialDriver.motorGroup, differential_driver_motor_group_callback, callbackData);
 	if (result == command_ok)
+	{
 		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
+		differentialDriver.isArmed = armed_motion_driver;
+	}
 
 	return result;
 }
