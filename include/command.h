@@ -49,6 +49,6 @@ void release_command_callback(command_callback_data_t *callbackSlot);
 
 void run_callback(command_callback_data_t *callbackSlot);
 
-// uint8_t command_
+void run_callback_with_args(command_callback_data_t *callbackSlot, uint8_t state, void *args, uint32_t argsSize);
 
 #endif

@@ -1,10 +1,10 @@
 #include "command.h"
 #include "assert.h"
-#include "fifo_buffer.h"
-#include <stddef.h>
 #include "buffer.h"
+#include "fifo_buffer.h"
 #include "robot_hardware/interface.h"
 #include "system_config.h"
+#include <stddef.h>
 
 command_callback_data_t callbackSlots[CALLBACK_STORAGE_SLOTS];
 
@@ -74,4 +74,16 @@ void run_callback(command_callback_data_t *callbackSlot)
 {
 	callbackSlot->callback(callbackSlot->results, callbackSlot->resultSize, callbackSlot->userPtr);
 	release_command_callback(callbackSlot);
+}
+
+void run_callback_with_args(command_callback_data_t *callbackSlot, uint8_t state, void *args, uint32_t argsSize)
+{
+	callbackSlot->resultSize = sizeof(*callbackSlot->results) + argsSize;
+	callbackSlot->results->state = state;
+	if (args)
+	{
+		assert(argsSize);
+		memcpy(callbackSlot->results->args, args, argsSize);
+	}
+	run_callback(callbackSlot);
 }
