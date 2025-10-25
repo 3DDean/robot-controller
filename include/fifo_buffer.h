@@ -15,6 +15,8 @@ struct fifo_buffer
 	uint8_t *const data;
 };
 
+typedef struct fifo_buffer fifo_buffer_t;
+
 inline void fifo_push(struct fifo_buffer *buffer)
 {
 	buffer->tail++;
