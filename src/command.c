@@ -46,17 +46,16 @@ void release_callback_slot(command_callback_data_t *data)
 int allocate_command_callback(command_callback_data_t **callbackSlot, command_finished_callback callback, void *userPtr)
 {
 	assert(callback);
+	command_callback_data_t *callbackSlotTemp = reserve_callback_slot();
+	if (!callbackSlotTemp)
+	{
+		return command_failed_failed_to_reserve_callback_slot;
+	}
 
 	uint8_t *resultBuffer = (uint8_t *)get_available_buffer();
 	if (!resultBuffer)
 		return command_failed_to_reserve_result_buffer;
 
-	command_callback_data_t *callbackSlotTemp = reserve_callback_slot();
-	if (!callbackSlotTemp)
-	{
-		deref_buffer(resultBuffer);
-		return command_failed_failed_to_reserve_callback_slot;
-	}
 	callbackSlotTemp->results = (command_result_buffer_t *)resultBuffer;
 	callbackSlotTemp->callback = callback;
 	callbackSlotTemp->userPtr = userPtr;
