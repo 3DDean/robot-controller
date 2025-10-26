@@ -137,17 +137,13 @@ int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmed
 {
 	assert(ptr == NULL);
 	int result = command_ok;
-	if (differentialDriver.isArmed != disarmed_motion_driver)
-	{
-		differentialDriver.disarmReason = disarmedReason;
 
-		result = motor_group_disarm(&differentialDriver.motorGroup, differential_driver_disarm_motor_group_callback, callbackData);
-		motor_group_disable_heartbeat(&differentialDriver.motorGroup);
-		if (result == command_ok)
-			return command_ok;
-	}
+	differentialDriver.disarmReason = disarmedReason;
 
-	if (callbackData)
+	result = motor_group_disarm(&differentialDriver.motorGroup, differential_driver_disarm_motor_group_callback, callbackData);
+	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
+
+	if (callbackData && result != command_ok)
 		run_callback_with_args(callbackData, result, NULL, 0);
 
 	return result;
