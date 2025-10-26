@@ -264,7 +264,7 @@ void motor_heartbeat_callback(command_result_buffer_t *commandState, uint32_t si
 {
 	motor_driver_t *motor = (motor_driver_t *)userPtr;
 
-	assert(commandState->command == GET_MOTOR_STATE_COMMAND_USB);
+	assert(commandState->command == GET_MOTOR_STATE_COMMAND);
 
 	// Check command status
 	if (commandState->state == command_ok)
