@@ -84,8 +84,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		return motion_driver_arm(driver, callbackData);
 
 	case DISARM_MOTION_DRIVER: {
-		motion_driver_disarm_reason_t *reason = READ_BUFFER(args, motion_driver_disarm_reason_t);
-		return motion_driver_disarm(driver, *reason, callbackData);
+		return motion_driver_disarm(driver, command_issued_motion_driver_disarm, callbackData);
 	}
 	case GET_VELOCITY_TARGET_MOTION_DRIVER: {
 		velocity_target_t target = motion_driver_get_velocity(driver);
