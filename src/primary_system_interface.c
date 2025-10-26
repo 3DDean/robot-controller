@@ -280,17 +280,7 @@ void primary_system_interface_task()
 		// 	break;
 		// }
 
-	buffer_deref_jmp:
-		if (result == command_ok)
-		{
-			// Deref buffer because we need to wait for the response from the motors
-			deref_buffer(currentBuffer.data);
-		}
-		else
-		{
-			currentBuffer.data[1] = result;
-			submit_usb_buffer(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, currentBuffer.data, 2);
-		}
+		deref_buffer(currentBuffer.data);
 	}
 
 	if (systemInterface.psiCommunicationTimeout < time)

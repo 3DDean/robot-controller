@@ -74,7 +74,7 @@ struct motor_hardware
 
 		if (response.received == 0)
 			return command_no_response_received;
-		return response.buffer[4];
+		return response.buffer[1];
 	}
 
 	int disarm_motor()
@@ -86,7 +86,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[4];
+		return response.buffer[1];
 	}
 
 	int set_motion_control_method(uint8_t motionMethod)
@@ -98,7 +98,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[4];
+		return response.buffer[1];
 	}
 
 	int set_modulation_method(uint8_t motionMethod)
@@ -110,9 +110,9 @@ struct motor_hardware
 		if (response.received == 0)
 			return command_no_response_received;
 
-		return response.buffer[4];
+		return response.buffer[1];
 	}
-
+ 
 	int set_velocity(float linear, float rotational)
 	{
 		command_response response = send_command(SET_VELOCITY_TARGET_MOTION_DRIVER, velocity_target_t{
@@ -125,7 +125,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return (int)command_no_response_received;
 
-		return response.buffer[4];
+		return response.buffer[1];
 	}
 
 	int set_motor_heartbeat_config(uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
@@ -143,7 +143,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return (int)command_no_response_received;
 
-		return response.buffer[4];
+		return response.buffer[1];
 	}
 
 	int set_motor_timeout_config(motor_timeout_behavior_t behavior,	uint16_t periodMS)
@@ -160,7 +160,7 @@ struct motor_hardware
 		if (response.received == 0)
 			return (int)command_no_response_received;
 
-		return response.buffer[4];
+		return response.buffer[1];
 	}
 
 	template <typename... T>

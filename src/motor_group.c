@@ -118,6 +118,7 @@ int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const
 		// TODO modify multi motor command
 		queue_motor_command(&motorGroup->motors[i], commandBuffers[i], timeout, motor_group_command_finished_callback, command, i);
 	}
+	return command_ok;
 }
 
 int motor_group_arm(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs)

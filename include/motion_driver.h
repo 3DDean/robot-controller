@@ -29,6 +29,7 @@ enum motion_driver_disarm_reason_enum
 	heartbeat_failure_motion_driver_disarm,
 
 	command_error_motor_disarm,
+	motor_disarm_command_failed_motion_disarm
 };
 
 typedef uint8_t motion_driver_disarm_reason_t;
