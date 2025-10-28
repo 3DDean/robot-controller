@@ -64,7 +64,7 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 
 	return state;
 }
-int armMotorCallbackResult;
+
 void differential_driver_arm_motor_group_callback(motor_group_command_result_t *results, void *userArgs)
 {
 	command_callback_data_t *callbackData = (command_callback_data_t *)userArgs;
@@ -74,9 +74,9 @@ void differential_driver_arm_motor_group_callback(motor_group_command_result_t *
 		callbackData->resultSize = sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		resultBuffer = callbackData->results;
 	}
-	armMotorCallbackResult = process_motor_group_results(results, resultBuffer);
+	int result = process_motor_group_results(results, resultBuffer);
 
-	if (armMotorCallbackResult == command_ok)
+	if (result == command_ok)
 	{
 		differentialDriver.isArmed = armed_motion_driver;
 	}
