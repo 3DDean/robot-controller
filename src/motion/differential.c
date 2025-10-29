@@ -449,6 +449,35 @@ int differential_driver_run_task(void *driver)
 	return motorGroupTaskResult;
 }
 
+uint32_t differential_driver_get_error(void *driver, command_result_buffer_t *error, uint32_t maxErrorSize)
+{
+	if (differentialDriver.motorInitializationError)
+		memcpy(error, differentialDriver.motorInitializationError, differentialDriver.errorSize);
+	return differentialDriver.errorSize;
+}
+
+int differential_driver_clear_error(void *driver)
+{
+	if (differentialDriver.motorInitializationError)
+	{
+		deref_buffer((uint8_t *)differentialDriver.motorInitializationError);
+		differentialDriver.motorInitializationError = NULL;
+		return command_ok;
+	}
+	return command_failed_no_error_to_clear;
+}
+
+// TODO figure out how to notify host system that initialization has finished
+int differential_driver_start_motor_initialization(void *driver)
+{
+	return differential_driver_initialize_motors();
+}
+
+motion_driver_state_enum_t differential_driver_get_state(void *driver)
+{
+	return differentialDriver.state;
+}
+
 motion_driver_t differentialMotionDriver = {
 	.init = differential_driver_init,
 	.deinit = differential_driver_deinit,
@@ -467,6 +496,11 @@ motion_driver_t differentialMotionDriver = {
 	.get_capabilities = differential_driver_get_capabilities,
 
 	.run_task = differential_driver_run_task,
+
+	.get_error = differential_driver_get_error,
+	.clear_error = differential_driver_clear_error,
+	.start_motor_initialization = differential_driver_start_motor_initialization,
+	.get_state = differential_driver_get_state,
 	// void* driverPrivate;
 	.driverPrivate = NULL,
 };

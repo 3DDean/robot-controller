@@ -163,6 +163,63 @@ struct motor_hardware
 		return response.buffer[1];
 	}
 
+	// TODO implement force option in pico firmware
+	int initialize_motor(/*bool force*/)
+	{
+		command_response response =
+			send_command(REINITIALIZE_MOTOR_MOTION_DRIVER /*, force*/);
+
+		if (response.transferred == 0)
+			return command_transfer_failed;
+
+		if (response.received == 0)
+			return (int)command_no_response_received;
+
+		return response.buffer[1];
+	}
+
+	int get_motion_driver_state()
+	{
+		command_response response =
+			send_command(GET_MOTION_DRIVER_STATE);
+
+		if (response.transferred == 0)
+			return command_transfer_failed;
+
+		if (response.received == 0)
+			return (int)command_no_response_received;
+
+		return response.buffer[1];
+	}
+
+	int get_motion_driver_error()
+	{
+		command_response response =
+			send_command(GET_MOTION_DRIVER_ERROR);
+
+		if (response.transferred == 0)
+			return command_transfer_failed;
+
+		if (response.received == 0)
+			return (int)command_no_response_received;
+
+		return response.buffer[1];
+	}
+
+	int clear_motion_driver_error()
+	{
+		command_response response =
+			send_command(CLEAR_MOTION_DRIVER_ERROR);
+
+		if (response.transferred == 0)
+			return command_transfer_failed;
+
+		if (response.received == 0)
+			return (int)command_no_response_received;
+
+		return response.buffer[1];
+	}
+
 	template <typename... T>
 	command_response send_command(uint32_t commandID, T... args)
 	{

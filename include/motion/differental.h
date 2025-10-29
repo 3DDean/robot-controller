@@ -52,6 +52,7 @@ struct differential_driver
 	uint8_t motorGroupCmdBuffer[MOTOR_GROUP_COMMAND_SIZE(2) * MOTOR_GROUP_COMMAND_FIFO_SIZE];
 
 	motion_driver_state_enum_t state;
+	uint8_t errorSize;
 	command_result_buffer_t *motorInitializationError;
 };
 

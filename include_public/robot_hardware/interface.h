@@ -214,6 +214,11 @@ typedef enum command_identifier_enum
 	SET_MOTION_DRIVER_TIMEOUT_CONFIG = 0x8 | motion_driver_command,
 	GET_MOTION_DRIVER_TIMEOUT_CONFIG = 0x9 | motion_driver_command,
 
+	REINITIALIZE_MOTOR_MOTION_DRIVER = 0xA | motion_driver_command, 
+	GET_MOTION_DRIVER_ERROR = 0xB | motion_driver_command,
+	CLEAR_MOTION_DRIVER_ERROR = 0xC | motion_driver_command,
+	GET_MOTION_DRIVER_STATE = 0xD | motion_driver_command,
+
 	// ARM_MOTOR_COMMAND_USB = 0x20,
 	// DISARM_MOTOR_COMMAND_USB = 0x21,
 	GET_MOTOR_STATE_COMMAND_USB = 0x22,
@@ -279,6 +284,8 @@ typedef enum command_result
 	command_failed_to_reserve_result_buffer,
 
 	command_failed_motion_driver_motor_error,
+	command_failed_no_error_to_get,
+	command_failed_no_error_to_clear,
 } command_result_t;
 
 /**

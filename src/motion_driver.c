@@ -59,6 +59,26 @@ int motion_driver_get_capabilities(motion_driver_t *driver, motion_driver_capabi
 	return command_ok;
 }
 
+uint32_t motion_driver_get_error(motion_driver_t *driver, command_result_buffer_t *error, uint32_t maxErrorSize)
+{
+	return driver->get_error(driver->driverPrivate, error, maxErrorSize);
+}
+
+int motion_driver_clear_error(motion_driver_t *driver)
+{
+	return driver->clear_error(driver->driverPrivate);
+}
+
+int motion_driver_start_motor_initialization(motion_driver_t *driver)
+{
+	return driver->start_motor_initialization(driver->driverPrivate);
+}
+
+motion_driver_state_enum_t motion_driver_get_state(motion_driver_t *driver)
+{
+	return driver->get_state(driver->driverPrivate);
+}
+
 int motion_driver_run_task(motion_driver_t *driver)
 {
 	return driver->run_task(driver);
@@ -129,6 +149,25 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 	case GET_MOTION_DRIVER_TIMEOUT_CONFIG:
 	case SET_MOTION_DRIVER_TIMEOUT_CONFIG:
+
+	case GET_MOTION_DRIVER_ERROR: {
+		command_result_buffer_t *resultBuffer = NULL;
+		resultBuffer->state = motion_driver_get_error(driver, (command_result_buffer_t *)resultBuffer->args, BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
+		break;
+	}
+	case CLEAR_MOTION_DRIVER_ERROR:
+		resultBuffer->state = motion_driver_clear_error(driver);
+		break;
+
+		// TODO add check for if motor is initialized and option to force initialization
+	case REINITIALIZE_MOTOR_MOTION_DRIVER:
+		resultBuffer->state = motion_driver_start_motor_initialization(driver);
+		break;
+
+	case GET_MOTION_DRIVER_STATE:
+		resultBuffer->args[0] = motion_driver_get_state(driver);
+		resultBuffer->state = command_ok;
+		break;
 
 	default:
 		resultBuffer->state = command_failed_unknown_command;
