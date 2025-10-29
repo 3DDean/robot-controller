@@ -39,6 +39,7 @@ void init_command_callback_slots();
  */
 int allocate_command_callback(command_callback_data_t **callbackSlot, command_finished_callback callback, void *userPtr);
 
+void set_command_callback_userargs(command_callback_data_t *callbackSlot, void* userArgs);
 /**
  * @brief Release a callback data slot and deref it's buffer
  *

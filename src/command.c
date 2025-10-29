@@ -65,6 +65,11 @@ int allocate_command_callback(command_callback_data_t **callbackSlot, command_fi
 	return command_ok;
 }
 
+void set_command_callback_userargs(command_callback_data_t *callbackSlot, void* userPtr)
+{
+	callbackSlot->userPtr = userPtr;
+}
+
 void release_command_callback(command_callback_data_t *callbackSlot)
 {
 	release_callback_slot(callbackSlot);
