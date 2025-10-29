@@ -73,7 +73,7 @@ void differential_driver_motor_initialize_callback(command_result_buffer_t *resu
 				0.0f,
 				0.0f};
 
-			result = motor_group_set_motion_targets(&differentialDriver.motorGroup, zeroVelocity, sizeof(zeroVelocity), differential_driver_motor_group_callback, NULL);
+			result = motor_group_set_motion_targets(&differentialDriver.motorGroup, zeroVelocity, sizeof(zeroVelocity), differential_driver_motor_group_callback, callbackSlot);
 			break;
 		}
 
@@ -85,7 +85,7 @@ void differential_driver_motor_initialize_callback(command_result_buffer_t *resu
 				velocity_motor_control_motion_control_method,
 				velocity_motor_control_motion_control_method};
 
-			result = motor_group_set_motion_control_method(&differentialDriver.motorGroup, motionMethods, sizeof(motionMethods), differential_driver_motor_group_callback, NULL);
+			result = motor_group_set_motion_control_method(&differentialDriver.motorGroup, motionMethods, sizeof(motionMethods), differential_driver_motor_group_callback, callbackSlot);
 
 			break;
 		}
