@@ -182,6 +182,7 @@ void differential_driver_arm_motor_group_callback(motor_group_command_result_t *
 	if (result == command_ok)
 	{
 		differentialDriver.isArmed = armed_motion_driver;
+		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
 	}
 	else
 	{
@@ -205,7 +206,6 @@ int differential_driver_arm(void *ptr, command_callback_data_t *callbackData)
 	result = motor_group_arm(&differentialDriver.motorGroup, differential_driver_arm_motor_group_callback, callbackData);
 	if (result == command_ok)
 	{
-		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
 		differentialDriver.isArmed = armed_motion_driver;
 		return result;
 	}
