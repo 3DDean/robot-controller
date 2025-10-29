@@ -18,8 +18,8 @@ uint8_t motorReceivingBuffer[MOTOR_COUNT][MOTOR_RECEIVING_BUFFER_SIZE] __attribu
 
 int motors_in_velocity_control_mode()
 {
-	return differentialDriver.motors[0].motionMethod != velocity_motor_control_motion_control_method &&
-		   differentialDriver.motors[1].motionMethod != velocity_motor_control_motion_control_method;
+	return differentialDriver.motors[0].motionMethod == velocity_motor_control_motion_control_method &&
+		   differentialDriver.motors[1].motionMethod == velocity_motor_control_motion_control_method;
 }
 
 int motors_velocity_equals_zero()
