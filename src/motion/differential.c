@@ -468,9 +468,19 @@ int differential_driver_clear_error(void *driver)
 }
 
 // TODO figure out how to notify host system that initialization has finished
-int differential_driver_start_motor_initialization(void *driver)
+int differential_driver_start_motor_initialization(void *driver, uint8_t force)
 {
-	return differential_driver_initialize_motors();
+	if (force || differentialDriver.state == motion_driver_failure)
+	{
+		if(differentialDriver.motorInitializationError)
+			return command_failed_previous_error_not_cleared;
+
+		// I don't know if there would be any benefit in making this more specific
+		differentialDriver.state = motion_driver_initializing;
+		return differential_driver_initialize_motors();
+	}
+
+	return command_failed_motor_already_initialized;
 }
 
 motion_driver_state_enum_t differential_driver_get_state(void *driver)

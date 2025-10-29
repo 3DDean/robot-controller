@@ -5,6 +5,7 @@
 #include "command.h"
 #include "robot_hardware/interface.h"
 #include <stdint.h>
+#include <stddef.h>
 
 typedef uint8_t motion_driver_parameter_t;
 typedef uint8_t motion_driver_disarm_reason_t;
@@ -82,7 +83,7 @@ struct motion_driver
 
 	uint32_t (*get_error)(void*, command_result_buffer_t* error, uint32_t maxErrorSize);
 	int (*clear_error)(void*);
-	int (*start_motor_initialization)(void*);
+	int (*start_motor_initialization)(void*, uint8_t doForce);
 
 	//TODO figure out how to notify host system that motor is ready and armed
 	motion_driver_state_enum_t (*get_state)(void*);
@@ -126,7 +127,7 @@ int motion_driver_set_parameter(motion_driver_t *driver, motion_driver_parameter
 
 int motion_driver_get_capabilities(motion_driver_t *driver, motion_driver_capabilities_t *capabilities);
 
-int motion_driver_start_motor_initialization(motion_driver_t* driver);
+int motion_driver_start_motor_initialization(motion_driver_t* driver, uint8_t force);
 motion_driver_state_enum_t motion_driver_get_state(motion_driver_t* driver);
 uint32_t motion_driver_get_error(motion_driver_t *driver, command_result_buffer_t* error, uint32_t maxErrorSize);
 int motion_driver_clear_error(motion_driver_t *driver);

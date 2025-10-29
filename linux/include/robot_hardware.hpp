@@ -146,7 +146,7 @@ struct motor_hardware
 		return response.buffer[1];
 	}
 
-	int set_motor_timeout_config(motor_timeout_behavior_t behavior,	uint16_t periodMS)
+	int set_motor_timeout_config(motor_timeout_behavior_t behavior, uint16_t periodMS)
 	{
 		command_response response = 
 			send_command(SET_MOTOR_TIMEOUT_CONFIG_USB, motor_timeout_config{
@@ -164,10 +164,10 @@ struct motor_hardware
 	}
 
 	// TODO implement force option in pico firmware
-	int initialize_motor(/*bool force*/)
+	int initialize_motor(bool force)
 	{
 		command_response response =
-			send_command(REINITIALIZE_MOTOR_MOTION_DRIVER /*, force*/);
+			send_command(REINITIALIZE_MOTOR_MOTION_DRIVER, force);
 
 		if (response.transferred == 0)
 			return command_transfer_failed;

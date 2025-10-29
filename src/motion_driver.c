@@ -69,9 +69,9 @@ int motion_driver_clear_error(motion_driver_t *driver)
 	return driver->clear_error(driver->driverPrivate);
 }
 
-int motion_driver_start_motor_initialization(motion_driver_t *driver)
+int motion_driver_start_motor_initialization(motion_driver_t *driver, uint8_t force)
 {
-	return driver->start_motor_initialization(driver->driverPrivate);
+	return driver->start_motor_initialization(driver->driverPrivate, force);
 }
 
 motion_driver_state_enum_t motion_driver_get_state(motion_driver_t *driver)
@@ -160,9 +160,11 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		break;
 
 		// TODO add check for if motor is initialized and option to force initialization
-	case REINITIALIZE_MOTOR_MOTION_DRIVER:
-		resultBuffer->state = motion_driver_start_motor_initialization(driver);
+	case REINITIALIZE_MOTOR_MOTION_DRIVER: {
+		uint8_t *force = READ_BUFFER(args, uint8_t);
+		resultBuffer->state = motion_driver_start_motor_initialization(driver, *force);
 		break;
+	}
 
 	case GET_MOTION_DRIVER_STATE:
 		resultBuffer->args[0] = motion_driver_get_state(driver);

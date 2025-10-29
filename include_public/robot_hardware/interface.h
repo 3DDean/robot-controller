@@ -286,6 +286,8 @@ typedef enum command_result
 	command_failed_motion_driver_motor_error,
 	command_failed_no_error_to_get,
 	command_failed_no_error_to_clear,
+	command_failed_previous_error_not_cleared,
+	command_failed_motor_already_initialized,
 } command_result_t;
 
 /**
