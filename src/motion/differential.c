@@ -32,6 +32,109 @@ void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void
 // Forward declare disarm so that arm motor callback can attempt to disarm motor
 int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason, command_callback_data_t *callbackData);
 
+void differential_driver_motor_initialize_callback(command_result_buffer_t *results, uint32_t size, void *usrPtr)
+{
+	command_callback_data_t *callbackSlot = NULL;
+	motor_initialization_stage_t initializationState = (motor_initialization_stage_t)usrPtr;
+
+	// command_callback_data_t *callbackData = (command_callback_data_t *)userArgs;
+	// command_result_buffer_t *resultBuffer = NULL;
+	if (results->state != command_ok)
+	{
+		if (differentialDriver.motorInitializationError)
+			deref_buffer((uint8_t *)differentialDriver.motorInitializationError);
+
+		differentialDriver.motorInitializationError = results;
+		differentialDriver.state = motion_driver_failure;
+		return;
+	}
+	else
+	{
+		if (initializationState == setting_motion_control_mode_initialization_stage)
+		{
+			differentialDriver.state = motion_driver_ready;
+			deref_buffer((uint8_t *)results);
+
+			return;
+		}
+	}
+
+	int result = allocate_command_callback(&callbackSlot, differential_driver_motor_initialize_callback, NULL);
+
+	if (result == command_ok)
+	{
+		switch (initializationState)
+		{
+		case disarming_motor_motor_initialization_stage: {
+			set_command_callback_userargs(callbackSlot, (void *)zeroing_velocity_motor_initialization_stage);
+			results->command = zeroing_velocity_motor_initialization_stage;
+
+			float zeroVelocity[2] = {
+				0.0f,
+				0.0f};
+
+			result = motor_group_set_motion_targets(&differentialDriver.motorGroup, zeroVelocity, sizeof(zeroVelocity), differential_driver_motor_group_callback, NULL);
+			break;
+		}
+
+		case zeroing_velocity_motor_initialization_stage: {
+			set_command_callback_userargs(callbackSlot, (void *)setting_motion_control_mode_initialization_stage);
+			results->command = setting_motion_control_mode_initialization_stage;
+
+			motion_method_t motionMethods[2] = {
+				velocity_motor_control_motion_control_method,
+				velocity_motor_control_motion_control_method};
+
+			result = motor_group_set_motion_control_method(&differentialDriver.motorGroup, motionMethods, sizeof(motionMethods), differential_driver_motor_group_callback, NULL);
+
+			break;
+		}
+
+		case setting_motion_control_mode_initialization_stage: {
+			// Set motor to ready
+			// set_command_callback_userargs(callbackSlot, (void *)setting_motion_control_mode_initialization_stage);
+			break;
+		}
+		}
+	}
+
+	if (result != command_ok)
+	{
+		// Failure to initialize comms
+		// Write error details to error tracker
+		differentialDriver.state = motion_driver_failure;
+		results->command = initializationState;
+		results->state = result;
+		// results->args[0] = (uint8_t)initializationState;
+	}
+	else
+	{
+		deref_buffer((uint8_t *)results);
+	}
+}
+
+int differential_driver_initialize_motors()
+{
+	command_callback_data_t *callbackSlot = NULL;
+
+	if (!differentialDriver.motorInitializationError)
+	{
+		command_result_buffer_t *errorBuffer = (command_result_buffer_t *)get_available_buffer();
+		if (!errorBuffer)
+			return command_failed_buffer_allocation_failed;
+		differentialDriver.motorInitializationError = errorBuffer;
+	}
+
+	int result = allocate_command_callback(&callbackSlot, differential_driver_motor_initialize_callback, (void *)disarming_motor_motor_initialization_stage);
+	if (result != command_ok)
+	{
+		differentialDriver.state = motion_driver_failure;
+		return result;
+	}
+
+	return differential_driver_disarm(NULL, motor_communication_initialization_motion_disarm, callbackSlot);
+}
+
 int process_motor_group_results(motor_group_command_result_t *result, command_result_buffer_t *consolidationBuffer)
 {
 	bool disarmMotor = false;
@@ -273,6 +376,7 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 
 	differentialDriver.isArmed = disarmed_motion_driver;
 	differentialDriver.velocityTarget = velocityTarget;
+	differentialDriver.state = motion_driver_initializing;
 
 	motor_init_parameters_t motorInitParams[2] =
 		{
@@ -299,12 +403,14 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 
 		differentialDriver.wheelSeparation = config->wheelSeparation;
 		differentialDriver.wheelCircumference = config->wheelCircumference;
+		int result = differential_driver_initialize_motors();
 
-		return 0;
+		return result;
 	}
 
 	differentialDriver.motors[0].setPoint = 0.001f;
 	differentialDriver.motors[1].setPoint = 0.001f;
+
 	return -1;
 };
 
@@ -339,36 +445,6 @@ void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void
 int differential_driver_run_task(void *driver)
 {
 	int motorGroupTaskResult = motor_group_run_task(&differentialDriver.motorGroup);
-	if (motorGroupTaskResult == command_ok)
-	{
-		if (differentialDriver.isArmed == disarmed_motion_driver)
-		{
-			/* Commented out so that we don't get a command already queued error
-			if (!motors_velocity_equals_zero())
-			{
-				float zeroVelocity[2] = {
-					0.0f,
-					0.0f};
-
-				int setMotionControl = motor_group_set_motion_targets(&differentialDriver.motorGroup, zeroVelocity, sizeof(zeroVelocity), differential_driver_motor_group_callback, NULL);
-
-				return setMotionControl;
-			}
-			else if (!motors_in_velocity_control_mode())
-			{
-				motion_method_t motionMethods[2] = {
-					velocity_motor_control_motion_control_method,
-					velocity_motor_control_motion_control_method};
-
-				int setMotionControl = motor_group_set_motion_control_method(&differentialDriver.motorGroup, motionMethods, sizeof(motionMethods), differential_driver_motor_group_callback, NULL);
-
-				return setMotionControl;
-			}
-			*/
-		}
-
-		// TODO check
-	}
 
 	return motorGroupTaskResult;
 }

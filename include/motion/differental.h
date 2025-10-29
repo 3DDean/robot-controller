@@ -27,6 +27,15 @@ typedef struct differential_driver_config differential_driver_config_t;
 
 typedef struct differential_velocity_target differential_velocity_target_t;
 
+enum motor_initialization_stage
+{
+	disarming_motor_motor_initialization_stage,
+	zeroing_velocity_motor_initialization_stage,
+	setting_motion_control_mode_initialization_stage
+};
+
+typedef enum motor_initialization_stage motor_initialization_stage_t;
+
 struct differential_driver
 {
 	motion_driver_armed_t isArmed : 1;
@@ -41,6 +50,9 @@ struct differential_driver
 	motor_driver_t motors[2];
 
 	uint8_t motorGroupCmdBuffer[MOTOR_GROUP_COMMAND_SIZE(2) * MOTOR_GROUP_COMMAND_FIFO_SIZE];
+
+	motion_driver_state_enum_t state;
+	command_result_buffer_t *motorInitializationError;
 };
 
 typedef struct differential_driver differential_driver_t;

@@ -29,7 +29,8 @@ enum motion_driver_disarm_reason_enum
 	heartbeat_failure_motion_driver_disarm,
 
 	command_error_motor_disarm,
-	motor_disarm_command_failed_motion_disarm
+	motor_disarm_command_failed_motion_disarm,
+	motor_communication_initialization_motion_disarm,
 };
 
 typedef uint8_t motion_driver_disarm_reason_t;
@@ -50,6 +51,15 @@ struct motion_driver_capabilities
 };
 
 typedef struct motion_driver_capabilities motion_driver_capabilities_t;
+
+enum motion_driver_state_enum
+{
+	motion_driver_initializing,
+	motion_driver_ready,
+	motion_driver_failure,
+};
+
+typedef uint8_t motion_driver_state_enum_t;
 
 struct motion_driver
 {
