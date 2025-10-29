@@ -212,7 +212,7 @@ int differential_driver_arm(void *ptr, command_callback_data_t *callbackData)
 
 callback_check:
 	if (callbackData)
-		run_callback_with_args(callbackData, command_failed_incorrect_motion_mode, NULL, 0);
+		run_callback_with_args(callbackData, result, NULL, 0);
 
 	return result;
 }
