@@ -76,78 +76,90 @@ int main(void)
 	{
 		motor_hardware motorHardware(std::move(deviceHandle));
 
-		if (int result = motorHardware.set_motor_heartbeat_config(3, 150, 50); result != 0)
-		{
-			std::cout << "Failed to set motor heartbeat " << result << "\n";
-		}
-		else
-		{
-			std::cout << "Successfully set motor heartbeat\n";
-		}
+		// if (int result = motorHardware.set_motor_heartbeat_config(3, 150, 50); result != 0)
+		// {
+		// 	std::cout << "Failed to set motor heartbeat " << result << "\n";
+		// }
+		// else
+		// {
+		// 	std::cout << "Successfully set motor heartbeat\n";
+		// }
 
-		if(int result = motorHardware.set_motor_timeout_config(0,	250); result != 0)
-		{
-			std::cout << "Failed to set motor timeout " << result << "\n";
-		}
-		else
-		{
-			std::cout << "Successfully set motor timeout\n";
-		}
+		// if(int result = motorHardware.set_motor_timeout_config(0,	250); result != 0)
+		// {
+		// 	std::cout << "Failed to set motor timeout " << result << "\n";
+		// }
+		// else
+		// {
+		// 	std::cout << "Successfully set motor timeout\n";
+		// }
 
-		if (int result = motorHardware.set_motion_control_method(velocity_motor_control_motion_control_method); result != 0)
+		// if (int result = motorHardware.set_motion_control_method(velocity_motor_control_motion_control_method); result != 0)
+		// {
+		// 	std::cout << "Failed to set motion control method " << result << "\n";
+		// }
+		// else
+		// {
+		// 	std::cout << "Successfully set motion control mode\n";
+		// }
+		for(std::size_t i = 0; i < 3; i++)
 		{
-			std::cout << "Failed to set motion control method " << result << "\n";
-		}
-		else
-		{
-			std::cout << "Successfully set motion control mode\n";
-		}
+		
+		
+		// std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		// if (int result = motorHardware.set_velocity(0, 0); result != 0)
+		// {
+		// // 	std::cout << "Failed to set velocity " << result << "\n";
+		// // }
+		// // else
+		// // {
+		// // 	std::cout << "Successfully set velocity\n";
+		// }
+
+		motorHardware.get_motion_driver_error();
+		motorHardware.clear_motion_driver_error();
 		std::this_thread::sleep_for(std::chrono::milliseconds(100));
-		if (int result = motorHardware.set_velocity(0, 0); result != 0)
-		{
-			std::cout << "Failed to set velocity " << result << "\n";
-		}
-		else
-		{
-			std::cout << "Successfully set velocity\n";
-		}
+		motorHardware.initialize_motor(false);
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		motorHardware.get_motion_driver_error();
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		if (int result = motorHardware.arm_motor(); result != 0)
 		{
-			std::cout << "Failed to arm motor " << result << "\n";
-		}
-		else
-		{
-			std::cout << "Successfully armed motor\n";
+		// 	std::cout << "Failed to arm motor " << result << "\n";
+		// }
+		// else
+		// {
+		// 	std::cout << "Successfully armed motor\n";
 		}
 
 		float linearSpeed = 5;
 		float rotationalSpeed = 3;
 
 		// Low frequencys cause a sudden motor kick, idk why
-		uint8_t frequency = 100;
+		uint8_t frequency = 20;
 		// Stupid keep alive
-		for (size_t i = 0; i < (4000 / frequency); i++)
+		for (size_t i = 0; i < (2000 / frequency); i++)
 		{
 			if (int result = motorHardware.set_velocity(linearSpeed, rotationalSpeed); result != 0)
 			{
-				std::cout << "Failed to set velocity " << result << "\n";
-			}
-			else
-			{
-				std::cout << "Successfully set velocity\n";
+			// 	std::cout << "Failed to set velocity " << result << "\n";
+			// }
+			// else
+			// {
+			// 	std::cout << "Successfully set velocity\n";
 			}
 			std::this_thread::sleep_for(std::chrono::milliseconds(frequency));
 		}
 
 		if (int result = motorHardware.disarm_motor(); result != 0)
 		{
-			std::cout << "Failed to disarm motor " << result << "\n";
+		// 	std::cout << "Failed to disarm motor " << result << "\n";
+		// }
+		// else
+		// {
+		// 	std::cout << "Successfully disarmed motor\n";
 		}
-		else
-		{
-			std::cout << "Successfully disarmed motor\n";
 		}
 
 		/* Odometry processing
