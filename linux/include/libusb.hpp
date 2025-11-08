@@ -154,6 +154,15 @@ struct usb_device_handle
 	}
 
 	//Synchronous api
+	/**
+	 * @brief Preform's a synchronous bulk transfer 
+	 * 
+	 * @param endpoint Transfers endpoint buffer
+	 * @param data Pointer to be transferred
+	 * @param length amount of data to be transferred
+	 * @param actual_length Bytes transferred
+	 * @param timeout How long to wait before returning with no response 
+	 */
 	void bulk_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
 	{
 
