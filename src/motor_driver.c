@@ -430,7 +430,6 @@ void read_buffer(motor_driver_t *const motor)
 int motor_response_data_corruption_check(motor_driver_t *const motor)
 {
 	// The firmware of the motor computes the checksum with the syncword set to zero
-	*motor->responseBuffer = 0;
 	const uint8_t dataSize = get_motor_packet_data_size((motor_command_packet_t*)motor->responseBuffer) + 2;
 
 	const uint16_t calculatedChecksum = compute_crc_checksum(motor->responseBuffer, dataSize);
