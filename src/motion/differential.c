@@ -471,8 +471,14 @@ int differential_driver_run_task(void *driver)
 uint32_t differential_driver_get_error(void *driver, command_result_buffer_t *error, uint32_t maxErrorSize)
 {
 	if (differentialDriver.motorInitializationError)
-		memcpy(error, differentialDriver.motorInitializationError, differentialDriver.errorSize);
-	return differentialDriver.errorSize;
+	{
+		uint32_t errorSize = differentialDriver.motorInitializationError->argSize + sizeof(command_result_buffer_t) + 2;
+
+		memcpy(error, differentialDriver.motorInitializationError, errorSize);
+		return errorSize;
+	}
+
+	return 0;
 }
 
 int differential_driver_clear_error(void *driver)

@@ -151,8 +151,13 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	case SET_MOTION_DRIVER_TIMEOUT_CONFIG:
 
 	case GET_MOTION_DRIVER_ERROR: {
-		command_result_buffer_t *resultBuffer = NULL;
-		resultBuffer->state = motion_driver_get_error(driver, (command_result_buffer_t *)resultBuffer->args, BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
+		resultBuffer->state = command_failed_no_error_to_get;
+		resultBuffer->argSize = motion_driver_get_error(driver, (command_result_buffer_t *)resultBuffer->args, BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
+		responseSize += resultBuffer->argSize;
+		if(resultBuffer->argSize)
+		{
+			resultBuffer->state = command_ok;
+		}
 		break;
 	}
 	case CLEAR_MOTION_DRIVER_ERROR:
@@ -176,6 +181,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		break;
 	}
 
+	callbackData->resultSize = responseSize;
 	run_callback(callbackData);
 
 	return command_ok;
