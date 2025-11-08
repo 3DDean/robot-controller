@@ -7,6 +7,7 @@ struct command_result_buffer
 {
 	uint8_t command;
 	uint8_t state;
+	uint8_t argSize;
 	uint8_t args[];
 };
 

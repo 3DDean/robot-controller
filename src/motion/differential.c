@@ -140,6 +140,8 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 	bool disarmMotor = false;
 	int state = command_ok;
 
+	uint8_t *nextArgs = &consolidationBuffer->args[DIFFERENTIAL_MOTOR_COUNT];
+	uint8_t *bufferEnd = (uint8_t *)&consolidationBuffer + 64;
 	for (int i = 0; i < DIFFERENTIAL_MOTOR_COUNT; i++)
 	{
 		command_result_buffer_t *response = result->responses[i];
@@ -147,7 +149,17 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 		if (consolidationBuffer)
 		{
 			consolidationBuffer->args[i] = commandState;
-			// TODO add copy for command arg details
+			uint8_t *tempPtr = nextArgs + response->argSize;
+			if (tempPtr <= bufferEnd)
+			{
+				memcpy(nextArgs, response->args, response->argSize);
+				consolidationBuffer->argSize += response->argSize;
+				nextArgs += response->argSize;
+			}
+			else
+			{
+				// Would overflow
+			}
 		}
 
 		if (commandState != command_ok)
@@ -174,7 +186,6 @@ void differential_driver_arm_motor_group_callback(motor_group_command_result_t *
 	command_result_buffer_t *resultBuffer = NULL;
 	if (callbackData)
 	{
-		callbackData->resultSize = sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		resultBuffer = callbackData->results;
 	}
 	int result = process_motor_group_results(results, resultBuffer);
@@ -189,7 +200,10 @@ void differential_driver_arm_motor_group_callback(motor_group_command_result_t *
 		differential_driver_disarm(NULL, command_error_motor_disarm, NULL);
 	}
 	if (userArgs)
+	{
+		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		run_callback(callbackData);
+	}
 }
 
 int differential_driver_arm(void *ptr, command_callback_data_t *callbackData)
@@ -223,9 +237,9 @@ void differential_driver_disarm_motor_group_callback(motor_group_command_result_
 	command_result_buffer_t *resultBuffer = NULL;
 	if (callbackData)
 	{
-		callbackData->resultSize = sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		resultBuffer = callbackData->results;
 	}
+
 	int result = process_motor_group_results(results, resultBuffer);
 	differentialDriver.isArmed = disarmed_motion_driver;
 
@@ -233,7 +247,10 @@ void differential_driver_disarm_motor_group_callback(motor_group_command_result_
 		differentialDriver.disarmReason = motor_disarm_command_failed_motion_disarm;
 
 	if (userArgs)
+	{
+		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		run_callback(callbackData);
+	}
 }
 
 int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason, command_callback_data_t *callbackData)
@@ -424,7 +441,6 @@ void differential_driver_motor_group_callback(motor_group_command_result_t *resu
 	command_result_buffer_t *resultBuffer = NULL;
 	if (callbackData)
 	{
-		callbackData->resultSize = sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		resultBuffer = callbackData->results;
 	}
 	int result = process_motor_group_results(results, resultBuffer);
@@ -433,7 +449,10 @@ void differential_driver_motor_group_callback(motor_group_command_result_t *resu
 		differential_driver_disarm(NULL, command_error_motor_disarm, NULL);
 
 	if (userArgs)
+	{
+		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 		run_callback(callbackData);
+	}
 }
 
 void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData)

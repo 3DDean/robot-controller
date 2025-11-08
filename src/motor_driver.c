@@ -349,6 +349,7 @@ void motor_response_finished(motor_driver_t *const driver, uint8_t state, void *
 
 	response->command = nativeCommand;
 	response->state = state;
+	response->argSize = size;
 
 	if (size != 0)
 	{
@@ -487,10 +488,7 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 	const uint8_t state = get_motor_response_packet_command_state((motor_response_packet_t*)motor->responseBuffer);
 	if (state != 0)
 	{
-		const uint8_t sentCommandID = motor->activeCommand.buffer->commandId;
-
-		uint8_t errorDetails[1] = {state};
-		motor_response_finished(motor, command_failed_execution_state_not_ok, errorDetails, sizeof(errorDetails));
+		motor_response_finished(motor, command_failed_execution_state_not_ok, &motor->activeCommand.buffer->commandId, motor->activeCommand.buffer->size + 1);
 		packetErrorCOunt++;
 
 		return 0;
