@@ -497,7 +497,7 @@ int differential_driver_start_motor_initialization(void *driver, uint8_t force)
 {
 	if (force || differentialDriver.state == motion_driver_failure)
 	{
-		if(differentialDriver.motorInitializationError)
+		if (differentialDriver.motorInitializationError)
 			return command_failed_previous_error_not_cleared;
 
 		// I don't know if there would be any benefit in making this more specific
