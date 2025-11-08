@@ -710,9 +710,9 @@ void motor_communication_task(motor_driver_t *motor)
 				return;
 			}
 			write_packet(buffer, GET_MOTOR_STATE_COMMAND, NULL, 0);
-			uint64_t timeout = time + motorHeartbeat.timeoutMS;
+			uint64_t timeout = time + motor->heartbeatConfig->timeoutMS;
 
-			motor->nextHeartbeatTime = time + motorHeartbeat.periodMS;
+			motor->nextHeartbeatTime = time + motor->heartbeatConfig->periodMS;
 			motor->activeCommand = init_motor_command(buffer, motor_heartbeat_callback, motor, 0, timeout);
 			motor->maxRetryCount = 1;
 			loopCount = 0;
