@@ -97,6 +97,7 @@ void process_internally_issued_motor_command_response(command_result_buffer_t *b
 	deref_buffer((uint8_t *)buffer);
 }
 
+extern motion_driver_t *motionDriver;
 uint8_t commandNamespace;
 void primary_system_interface_task()
 {
@@ -163,6 +164,11 @@ void primary_system_interface_task()
 		void *userData = NULL;
 		commandNamespace = GET_COMMAND_NAMESPACE(header->identifier);
 		result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
+		if (result == command_ok)
+		{
+			systemInterface.locomotionArmed = 1;
+		}
+
 		// switch (commandNamespace)
 		// {
 		// case system_control_command:
@@ -173,7 +179,6 @@ void primary_system_interface_task()
 		// 	result = -1;
 		// 	break;
 		// case motion_driver_command:
-			
 		// 	break;
 		// }
 
@@ -288,6 +293,8 @@ void primary_system_interface_task()
 		if (systemInterface.locomotionArmed)
 		{
 			systemInterface.locomotionArmed = 0;
+
+			motion_driver_disarm(motionDriver, communication_timeout_motion_driver_disarm, NULL);
 			// disarm_motor_command(timeoutTime, process_internally_issued_motor_command_response, NULL);
 		}
 	}
