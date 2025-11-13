@@ -4,6 +4,7 @@
 #include <stack>
 #include <stdint.h>
 #include <utility>
+
 // struct usb_library;
 void report_error(int error, const char *details);
 // TODO
@@ -13,6 +14,12 @@ void report_error(int error, const char *details);
 
 
 */
+
+struct control_transfer_buffer
+{
+	libusb_control_setup setup;
+	unsigned char data[];
+};
 
 struct usb_transfer
 {
@@ -85,146 +92,227 @@ struct usb_device_handle
 			libusb_close(handle);
 		}
 	}
-	void set_auto_detach_kernel_driver(int enable)
-	{
-		int result = libusb_set_auto_detach_kernel_driver(handle, 1);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to set device configuration");
 
-		// return hasError;
+	/**
+	 * @brief Detaches the kernal driver for an interface allowing it to be claimed by libusb
+	 *
+	 * @param interfaceNum Interface to claim
+	 * @return libusb_error
+	 */
+	libusb_error detach_kernal_driver(int interfaceNum)
+	{
+		return (libusb_error)libusb_detach_kernel_driver(handle, interfaceNum);
 	}
 
-	bool set_configuration(int configuration)
+	/**
+	 * @brief Attaches the linux kernal to the interface
+	 * 
+	 * @param interfaceNumber 
+	 * @return libusb_error 
+	 */
+	libusb_error attach_kernel_driver(int interfaceNumber)
 	{
-		int result = libusb_set_configuration(handle, configuration);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to set device configuration");
-
-		return hasError;
+		return (libusb_error)libusb_attach_kernel_driver(handle, interfaceNumber);
 	}
 
-	bool claim_interface(int interfaceNum)
+	/**
+	 * @brief Set's whether libusb should automatically detect the kernal driver for an interface
+	 *
+	 * @param enable
+	 * @return libusb_error
+	 */
+	libusb_error set_auto_detach_kernel_driver(int enable)
+	{
+		return (libusb_error)libusb_set_auto_detach_kernel_driver(handle, enable);
+	}
+
+	/**
+	 * @brief Get's the bConfigurationValue of the currently active configuration.
+	 *
+	 * @param configuration Configuration identifier
+	 * @return libusb_error result
+	 */
+	libusb_error get_configuration(int configuration)
+	{
+		return (libusb_error)libusb_set_configuration(handle, configuration);
+	}
+
+	/**
+	 * @brief Set the active configuration for device
+	 *
+	 * @param configuration Configuration identifier
+	 * @return libusb_error result
+	 */
+	libusb_error set_configuration(int configuration)
+	{
+		return (libusb_error)libusb_set_configuration(handle, configuration);
+	}
+
+	/**
+	 * @brief Claim a usb interface for this device
+	 *
+	 * @param interfaceNum Interface identifier for the desired interface
+	 * @return libusb_error result
+	 */
+	libusb_error claim_interface(int interfaceNum)
 	{
 		int result = libusb_claim_interface(handle, interfaceNum);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to claim device interface");
-		else
+
+		if (result == LIBUSB_SUCCESS)
 		{
 			claimedInterfaces.insert(interfaceNum);
 		}
 
-		return hasError;
+		return (libusb_error)result;
 	}
 
-	bool release_interface(int interfaceNum)
+	/**
+	 * @brief Release a previously claimed usb interface
+	 *
+	 * @param interfaceNum
+	 * @return libusb_error result
+	 */
+	libusb_error release_interface(int interfaceNum)
 	{
 		int result = libusb_release_interface(handle, interfaceNum);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to release device interface");
-		else
+
+		if (result == LIBUSB_SUCCESS)
 		{
 			claimedInterfaces.erase(interfaceNum);
 		}
 
-		return hasError;
+		return (libusb_error)result;
 	}
 
-	bool set_interface_alt_setting(int interfaceNum, int altSetting)
-	{
-		int result = libusb_set_interface_alt_setting(handle, interfaceNum, altSetting);
-
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to set device alternative interface setting");
-
-		return hasError;
-	}
-
-	bool reset()
-	{
-		int result = libusb_reset_device(handle);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to reset device");
-		return hasError;
-	}
-
-	//Synchronous api
 	/**
-	 * @brief Preform's a synchronous bulk transfer 
-	 * 
-	 * @param endpoint Transfers endpoint buffer
+	 * @brief Set the alternative interface to use for a usb device. This allows the device to
+	 *
+	 * @param interfaceNum Interface identifier for previously claimed device
+	 * @param altSetting Alternative Interface identifier to set as active
+	 * @return libusb_error
+	 */
+	libusb_error set_interface_alt_setting(int interfaceNum, int altSetting)
+	{
+		return (libusb_error)libusb_set_interface_alt_setting(handle, interfaceNum, altSetting);
+	}
+
+	/**
+	 * @brief Sends a reset request to usb device
+	 *
+	 * @return libusb_error function result
+	 */
+	libusb_error reset()
+	{
+		return (libusb_error)libusb_reset_device(handle);
+	}
+
+	/**
+	 * @brief Clear a halt condition on a usb endpoint
+	 *
+	 * @return libusb_error
+	 */
+	libusb_error clear_halt(unsigned char endpoint)
+	{
+		return (libusb_error)libusb_clear_halt(handle, endpoint);
+	}
+
+	/**
+	 * @brief Send a bulk transfer to the usb device using libusb's synchronous api
+	 *
+	 * @param endpoint Transfers endpoint
 	 * @param data Pointer to be transferred
 	 * @param length amount of data to be transferred
 	 * @param actual_length Bytes transferred
-	 * @param timeout How long to wait before returning with no response 
+	 * @param timeout How long to wait before returning with no response
+	 * @return libusb_error Function result
 	 */
-	void bulk_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
+	libusb_error bulk_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
 	{
-
-		int result = libusb_bulk_transfer(handle, endpoint, data, length, actual_length, timeout);
-
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to send bulk transfer");
+		return (libusb_error)libusb_bulk_transfer(handle, endpoint, data, length, actual_length, timeout);
 	}
 
-	//Synchronous
-	void control_transfer(uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, unsigned char *data, uint16_t wLength, unsigned int timeout)
+	/**
+	 * @brief Sends a control transfer to the usb device  using the lib usb synchronous api
+	 *
+	 * @param bmRequestType Packet request field
+	 * @param bRequest Request feild for this packet
+	 * @param wValue Value feild for the packet
+	 * @param wIndex Index feild for the packet
+	 * @param data Data buffer for the packet
+	 * @param wLength Length of the setup packet, should be at least
+	 * @param timeout How long to wait(milliseconds) before giving up
+	 * @return libusb_error Function result
+	 */
+	libusb_error control_transfer(uint8_t bmRequestType, uint8_t bRequest, uint16_t wValue, uint16_t wIndex, unsigned char *data, uint16_t wLength, unsigned int timeout)
 	{
-		int result = libusb_control_transfer(handle, bmRequestType, bRequest, wValue, wIndex, data, wLength, timeout);
-
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to send control transfer");
+		return (libusb_error)libusb_control_transfer(handle, bmRequestType, bRequest, wValue, wIndex, data, wLength, timeout);
 	}
 
-	//Synchronous
-	void interrupt_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
+	/**
+	 * @brief Sends a interrupt transfer to the usb device using libusb synchronous api
+	 *
+	 * @param endpoint Transfers endpoint
+	 * @param data Data to be transferred
+	 * @param length Amount to transfer
+	 * @param actual_length Amount transferred/received
+	 * @param timeout How long to wait before giving up on the transfer
+	 * @return libusb_error Function result
+	 */
+	libusb_error interrupt_transfer(unsigned char endpoint, unsigned char *data, int length, int *actual_length, unsigned int timeout)
 	{
-		int result = libusb_interrupt_transfer(handle, endpoint, data, length, actual_length, timeout);
-				bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to send interrupt transfer");
+		return (libusb_error)libusb_interrupt_transfer(handle, endpoint, data, length, actual_length, timeout);
 	}
 
-	void fill_control_transfer(unsigned char *buffer)
+	/**
+	 * @brief  Sends a control transfer to the device using the libusb async protocol
+	 *
+	 * @param buffer Transfer buffer
+	 * @param timeout How long to wait before giving up
+	 * @return libusb_error result
+	 */
+	libusb_error fill_control_transfer(control_transfer_buffer *buffer, unsigned int timeout)
+	{
+		struct libusb_transfer *transfer = libusb_alloc_transfer(0);
+		libusb_fill_control_transfer(transfer, handle, (unsigned char *)buffer, usb_device_handle_transfer_callback, this, timeout);
+
+		return (libusb_error)libusb_submit_transfer(transfer);
+	}
+
+	/**
+	 * @brief Send a bulk transfer to the usb device using libusb's synchronous api
+	 *
+	 * @param endpoint Usb endpoint
+	 * @param buffer Data buffer
+	 * @param length Length of data buffer
+	 * @return libusb_error result
+	 */
+	libusb_error bulk_transfer(unsigned char endpoint, unsigned char *buffer, int length)
 	{
 		struct libusb_transfer *transfer = libusb_alloc_transfer(0);
 
 		// THe way you would make this
-		libusb_fill_control_transfer(transfer, handle, buffer, usb_device_handle_transfer_callback, this, 10);
-
-		int result = libusb_submit_transfer(transfer);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to send transfer");
-	}
-
-	void bulk_transfer(unsigned char endpoint, unsigned char *buffer, int length)
-	{
-		struct libusb_transfer *transfer = libusb_alloc_transfer(0);
-
-		// THe way you would make this
-		libusb_fill_control_transfer(transfer, handle, buffer, usb_device_handle_transfer_callback, this, 10);
 		libusb_fill_bulk_transfer(transfer, handle, endpoint, buffer, length, usb_device_handle_transfer_callback, this, 10);
-		int result = libusb_submit_transfer(transfer);
-		bool hasError = result < LIBUSB_SUCCESS;
-		if (hasError)
-			report_error(result, "Failed to send transfer");
+		return (libusb_error)libusb_submit_transfer(transfer);
 	}
 
-	void schedule_iso_packets(unsigned char endpoint, uint8_t *buffer, int frameSize, int numFrames, libusb_transfer_cb_fn callback, void *userPtr)
+	/**
+	 * @brief Schedule iso packet transfers
+	 *
+	 * @param endpoint Usb endpoint
+	 * @param buffer Data buffer
+	 * @param frameSize Size of frames in bytes?
+	 * @param numFrames Number of frames
+	 * @param callback Function callback
+	 * @param userPtr Pointer to user data
+	 * @return libusb_error result
+	 */
+	libusb_error schedule_iso_packets(unsigned char endpoint, uint8_t *buffer, int frameSize, int numFrames, libusb_transfer_cb_fn callback, void *userPtr)
 	{
 		struct libusb_transfer *transfer = libusb_alloc_transfer(numFrames);
 
 		libusb_fill_iso_transfer(transfer, handle, endpoint, buffer, frameSize * numFrames, numFrames, callback, userPtr, 0);
 		libusb_set_iso_packet_lengths(transfer, frameSize);
-		libusb_submit_transfer(transfer);
+		return (libusb_error)libusb_submit_transfer(transfer);
 	}
 
 	bool is_good() const
