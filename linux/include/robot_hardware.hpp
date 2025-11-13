@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstring>
 #include <sstream>
+#include <iostream>
 
 #pragma pack(1)
 template <typename... T>
@@ -531,9 +532,13 @@ inline void get_motion_driver_command_response_string(uint32_t command, uint8_t 
 
 struct motor_hardware
 {
+	motor_hardware(){
+	}
+
 	motor_hardware(usb_device_handle &&handle)
 		: deviceHandle(std::move(handle))
 	{
+		// if()
 		deviceHandle.reset();
 		// deviceHandle.set_auto_detach_kernel_driver(1);
 
@@ -541,6 +546,11 @@ struct motor_hardware
 		//  deviceHandle.set_configuration(0);
 		deviceHandle.claim_interface(0);
 	}
+	// motor_hardware&& operator=(usb_device_handle &&handle)
+	// {
+	// 	deviceHandle = std::move(handle);
+	// 	return std::move(*this);
+	// }
 
 	int arm_motor()
 	{
@@ -663,7 +673,7 @@ struct motor_hardware
 	}
 
 	// TODO implement force option in pico firmware
-	int initialize_motor(bool force)
+	int initialize_motion_driver(bool force)
 	{
 		command_response response =
 			send_command(REINITIALIZE_MOTOR_MOTION_DRIVER, force);
@@ -745,6 +755,12 @@ struct motor_hardware
 		return std::move(response);
 		// deviceHandle.bulk_transfer(0x01, );
 	}
+
+	bool is_good()
+	{
+		return deviceHandle.is_good();
+	}
+
 	// TODO implement other commands
 
 	// template <typename T>
