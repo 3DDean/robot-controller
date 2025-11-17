@@ -53,12 +53,6 @@ struct motion_driver_capabilities
 
 typedef struct motion_driver_capabilities motion_driver_capabilities_t;
 
-enum motion_driver_state_enum
-{
-	motion_driver_initializing,
-	motion_driver_ready,
-	motion_driver_failure,
-};
 
 typedef uint8_t motion_driver_state_enum_t;
 

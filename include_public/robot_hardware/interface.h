@@ -333,4 +333,11 @@ enum motion_driver_errors
 	invalid_motor_identifier,
 };
 
+enum motion_driver_state_enum
+{
+	motion_driver_initializing,
+	motion_driver_ready,
+	motion_driver_failure,
+};
+typedef uint8_t motion_driver_state_enum_t;
 #endif
