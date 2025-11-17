@@ -253,7 +253,7 @@ void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, mot
 	driver->receivingDmaChannel = dma_claim_unused_channel(true);
 	driver->activeCommand.buffer = 0;
 	driver->activeCommand.timeout = 0;
-	driver->maxRetryCount = 3;
+	driver->retryCount = 0;
 	driver->heartbeatConfig = heartbeatConfig;
 	driver->timeoutConfig = timeoutConfig;
 
@@ -327,10 +327,10 @@ void motor_transfer_active_command(motor_driver_t *motor)
 
 int motor_resend_active_command(motor_driver_t *motor)
 {
-	if (motor->sendAttempts < motor->maxRetryCount)
+	if (motor->retryCount != 0)
 	{
 		motor->responseError = 0;
-		motor->sendAttempts++;
+		--motor->retryCount;
 		motor_transfer_active_command(motor);
 		return 1;
 	}
@@ -714,7 +714,7 @@ void motor_communication_task(motor_driver_t *motor)
 			motor->activeCommand = motor->nextCommand;
 			motor->nextCommand.buffer = 0;
 			motor->nextCommand.timeout = 0;
-			motor->maxRetryCount = motor->timeoutConfig->maxRetryCount;
+			motor->retryCount = motor->timeoutConfig->maxRetryCount;
 		}
 		else
 		{
@@ -738,11 +738,10 @@ void motor_communication_task(motor_driver_t *motor)
 
 			motor->nextHeartbeatTime = time + motor->heartbeatConfig->periodMS;
 			motor->activeCommand = init_motor_command(buffer, motor_heartbeat_callback, motor, 0, timeout);
-			motor->maxRetryCount = 1;
+			motor->retryCount = 1;
 			loopCount = 0;
 		}
 
-		motor->sendAttempts = 1;
 		motor_transfer_active_command(motor);
 
 		uint64_t startTime = powman_timer_get_ms();

@@ -96,8 +96,7 @@ typedef struct motor_driver
 	int transmissionDmaChannel;
 	int receivingDmaChannel;
 
-	uint8_t maxRetryCount;
-	uint8_t sendAttempts;
+	uint8_t retryCount;
 	uint64_t syncwordTimeout;
 	uint64_t timeoutTime;
 	motor_command_t activeCommand;
