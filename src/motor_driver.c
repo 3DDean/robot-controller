@@ -409,6 +409,8 @@ void read_buffer(motor_driver_t *const motor)
 			if (motor->readRemaining == 0)
 			{
 				motor->responseState = response_received;
+				motor->lastIndex = index;
+				return;
 			}
 		}
 		break;
@@ -463,12 +465,7 @@ int motor_response_correct_matching_id_check(motor_driver_t *const motor)
 
 	if (sentCommandID != receivedCommandID)
 	{
-		uint8_t errorDetails[2] =
-			{
-				sentCommandID,
-				receivedCommandID};
-
-		motor_response_finished(motor, command_failed_command_id_mismatch, errorDetails, sizeof(errorDetails));
+		motor->responseState = waiting_for_response_keyword;
 
 		packetErrorCOunt++;
 		return 0;
