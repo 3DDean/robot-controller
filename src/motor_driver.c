@@ -476,9 +476,31 @@ int motor_response_correct_matching_id_check(motor_driver_t *const motor)
 
 	if (sentCommandID != receivedCommandID)
 	{
-		motor->responseState = waiting_for_response_keyword;
+		if(receivedCommandID == MOTOR_UNKNOWN_COMMAND_GROUP)
+		{
+			motor_response_packet_t* packet = (motor_response_packet_t *)motor->responseBuffer;
 
-		packetErrorCOunt++;
+			if(packet->result == (uint8_t)-5)
+			{
+				if(!motor_resend_active_command(motor))
+				{
+					//TODO return command
+					motor_response_finished(motor, command_failed_motor_checksum_check_failed, &packet->commandId, packet->size);
+				}
+			}
+			else
+			{
+				motor_response_finished(motor, command_failed_motor_responded_unknown_command, &packet->commandId, packet->size);
+
+			}
+		}
+		else
+		{
+			motor->responseState = waiting_for_response_keyword;
+
+			packetErrorCOunt++;
+		}
+
 		return 0;
 	}
 	return 1;
@@ -495,7 +517,9 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 	const uint8_t state = get_motor_response_packet_command_state((motor_response_packet_t *)motor->responseBuffer);
 	if (state != 0)
 	{
-		motor_response_finished(motor, command_failed_execution_state_not_ok, &motor->activeCommand.buffer->commandId, motor->activeCommand.buffer->size + 1);
+		motor_response_packet_t* packet = (motor_response_packet_t *)motor->responseBuffer;
+
+		motor_response_finished(motor, command_failed_execution_state_not_ok, &packet->commandId, packet->size);
 		packetErrorCOunt++;
 
 		return 0;

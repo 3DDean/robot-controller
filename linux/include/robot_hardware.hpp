@@ -124,7 +124,10 @@ inline const char *get_response_state_string(uint8_t state)
 		return "motor_already_initialized";
 	case command_failed_timeout_no_syncword:
 		return "command_failed_timeout_no_syncword";
-
+	case command_failed_motor_responded_unknown_command:
+		return "command_failed_motor_responded_unknown_command";
+	case command_failed_motor_checksum_check_failed:
+		return "command_failed_motor_checksum_check_failed";
 	default:
 		return "unknown state";
 	}

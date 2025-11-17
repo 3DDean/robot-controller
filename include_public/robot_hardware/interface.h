@@ -300,6 +300,8 @@ typedef enum command_result
 	command_failed_no_error_to_clear,
 	command_failed_previous_error_not_cleared,
 	command_failed_motor_already_initialized,
+	command_failed_motor_responded_unknown_command,
+	command_failed_motor_checksum_check_failed,
 } command_result_t;
 
 /**
