@@ -89,8 +89,8 @@ void init_uart()
 				.peripheral = 1,
 				.baudrate = BAUD_RATE,
 
-				.rxPin = 8,
-				.txPin = 9,
+				.rxPin = 4,
+				.txPin = 5,
 			}};
 
 	for (int i = 0; i < UART_INSTANCE_COUNT; i++)
