@@ -69,15 +69,8 @@ inline const char *get_response_state_string(uint8_t state)
 		return "command_already_queued";
 	case command_failed_incorrect_motion_mode:
 		return "incorrect_motion_mode";
-	case command_failed_multi_motor_command_buffer_unavailble:
-		return "multi_motor_command_buffer_unavailble";
 	case command_response_failed_missing_state:
 		return "command_response_failed_missing_state";
-	case command_response_single_exceeds_max_size:
-		return "command_response_single_exceeds_max_size";
-	case command_failed_multi_motor_command_buffer_size_exceeds_allocated:
-		return "multi_motor_command_buffer_size_exceeds_allocated";
-
 	case command_failed_missing_header:
 		return "missing_header";
 	case command_failed_invalid_identifier:

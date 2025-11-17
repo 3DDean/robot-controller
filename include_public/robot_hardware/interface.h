@@ -265,10 +265,7 @@ typedef enum command_result
 	command_failed_command_already_buffered,
 	command_failed_command_already_queued,
 	command_failed_incorrect_motion_mode,
-	command_failed_multi_motor_command_buffer_unavailble,
 	command_response_failed_missing_state,
-	command_response_single_exceeds_max_size,
-	command_failed_multi_motor_command_buffer_size_exceeds_allocated,
 
 	command_failed_missing_header,
 	command_failed_invalid_identifier,
