@@ -6,6 +6,7 @@
 #include "robot_hardware/interface.h"
 #include <stdint.h>
 #include <stddef.h>
+#include "motor_driver.h"
 
 typedef uint8_t motion_driver_parameter_t;
 typedef uint8_t motion_driver_disarm_reason_t;
@@ -83,7 +84,8 @@ struct motion_driver
 	motion_driver_state_enum_t (*get_state)(void*);
 
 	command_timeout_config_t* (*get_command_timeout_config)(void*);
-	
+	motor_heartbeat_config_t* (*get_motor_heartbeat_config)(void*);
+
 	int (*run_task)(void *);
 
 	void *driverPrivate;
@@ -130,7 +132,10 @@ int motion_driver_clear_error(motion_driver_t *driver);
 
 void motion_driver_set_command_timeout_config(motion_driver_t *, command_timeout_config_t*);
 command_timeout_config_t* motion_driver_get_command_timeout_config(motion_driver_t*);
-	
+
+void motion_driver_set_motor_heartbeat_config(motion_driver_t *driver, motor_heartbeat_config_packed_t *config);
+motor_heartbeat_config_packed_t motion_driver_get_motor_heartbeat_config(motion_driver_t *driver);
+
 int motion_driver_run_task(motion_driver_t *driver);
 
 int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback, void*);

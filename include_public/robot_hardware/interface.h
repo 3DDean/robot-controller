@@ -230,6 +230,9 @@ typedef enum command_identifier_enum
 
 	SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG = 0xE | motion_driver_command,
 	GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG = 0xF | motion_driver_command,
+	
+	SET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG = 0x10 | motion_driver_command,
+	GET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG = 0x11 | motion_driver_command,
 	// ARM_MOTOR_COMMAND_USB = 0x20,
 	// DISARM_MOTOR_COMMAND_USB = 0x21,
 	GET_MOTOR_STATE_COMMAND_USB = 0x22,

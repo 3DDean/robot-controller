@@ -90,6 +90,25 @@ command_timeout_config_t* motion_driver_get_command_timeout_config(motion_driver
 	return driver->get_command_timeout_config(driver->driverPrivate);
 }
 
+void motion_driver_set_motor_heartbeat_config(motion_driver_t *driver, motor_heartbeat_config_packed_t *config)
+{
+	motor_heartbeat_config_t *targetConfig = driver->get_motor_heartbeat_config(driver->driverPrivate);
+	targetConfig->retries = config->retries;
+	targetConfig->periodMS = config->periodMS;
+	targetConfig->timeoutMS = config->timeoutMS;
+}
+
+motor_heartbeat_config_packed_t motion_driver_get_motor_heartbeat_config(motion_driver_t *driver)
+{
+	motor_heartbeat_config_t *config = driver->get_motor_heartbeat_config(driver->driverPrivate);
+
+	return (motor_heartbeat_config_packed_t){
+		.retries = config->retries,
+		.periodMS = config->periodMS,
+		.timeoutMS = config->timeoutMS,
+	};
+}
+
 int motion_driver_run_task(motion_driver_t *driver)
 {
 	return driver->run_task(driver);
@@ -202,6 +221,20 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		break;
 	}
 
+	case SET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG: {
+		motor_heartbeat_config_packed_t *commandTimeout = READ_BUFFER(args, motor_heartbeat_config_packed_t);
+		motion_driver_set_motor_heartbeat_config(driver, commandTimeout);
+		break;
+	}
+	case GET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG: {
+		motor_heartbeat_config_packed_t timeoutConfig = motion_driver_get_motor_heartbeat_config(driver);
+
+		responseSize += sizeof(motor_heartbeat_config_packed_t);
+		memcpy(resultBuffer->args, &timeoutConfig, sizeof(command_timeout_config_t));
+
+		resultBuffer->state = command_ok;
+		break;
+	}
 	default:
 		resultBuffer->state = command_failed_unknown_command;
 		break;
