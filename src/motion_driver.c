@@ -85,7 +85,7 @@ void motion_driver_set_command_timeout_config(motion_driver_t *driver, command_t
 	*targetConfig = *config;
 }
 
-command_timeout_config_t* motion_driver_get_command_timeout_config(motion_driver_t *driver)
+command_timeout_config_t *motion_driver_get_command_timeout_config(motion_driver_t *driver)
 {
 	return driver->get_command_timeout_config(driver->driverPrivate);
 }
@@ -184,7 +184,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		resultBuffer->state = command_failed_no_error_to_get;
 		resultBuffer->argSize = motion_driver_get_error(driver, (command_result_buffer_t *)resultBuffer->args, BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
 		responseSize += resultBuffer->argSize;
-		if(resultBuffer->argSize)
+		if (resultBuffer->argSize)
 		{
 			resultBuffer->state = command_ok;
 		}
@@ -203,6 +203,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 
 	case GET_MOTION_DRIVER_STATE:
 		resultBuffer->args[0] = motion_driver_get_state(driver);
+		// Shouldn't this to the response size?
 		resultBuffer->state = command_ok;
 		break;
 
@@ -213,7 +214,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 
 	case GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG: {
-		command_timeout_config_t* timeoutConfig = motion_driver_get_command_timeout_config(driver);
+		command_timeout_config_t *timeoutConfig = motion_driver_get_command_timeout_config(driver);
 		responseSize += sizeof(command_timeout_config_t);
 		memcpy(resultBuffer->args, timeoutConfig, sizeof(command_timeout_config_t));
 
