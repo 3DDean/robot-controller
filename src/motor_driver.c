@@ -149,6 +149,12 @@ uint8_t *motor_zero_out_command(motor_command_t *command)
 	return buffer;
 }
 
+void motor_transfer_complete_callback(void* userData)
+{
+	motor_driver_t *driver = (motor_driver_t *)userData;
+	driver->syncwordTimeout = powman_timer_get_ms() + driver->timeoutConfig->syncwordTimeout;
+}
+
 void init_motor_dma_transmission_channel(motor_driver_t *driver)
 {
 	uart_hw_t *uartHardware = uart_get_hardware(driver->uartInstance);
@@ -177,6 +183,8 @@ void init_motor_dma_transmission_channel(motor_driver_t *driver)
 						  NULL,
 						  0,
 						  false);
+
+	enable_dma_interrupt_request(driver->transmissionDmaChannel, motor_transfer_complete_callback, driver);
 }
 
 void init_motor_dma_reception_channel(motor_driver_t *driver, uint8_t *receivingBuffer)
@@ -739,9 +747,9 @@ void motor_communication_task(motor_driver_t *motor)
 
 		motor_transfer_active_command(motor);
 
-		uint64_t startTime = powman_timer_get_ms();
-		motor->syncwordTimeout = startTime + motor->timeoutConfig->syncwordTimeout;
-		motor->timeoutTime = startTime + motor->timeoutConfig->timeoutDuration;
+
+		motor->timeoutTime = powman_timer_get_ms() + motor->timeoutConfig->timeoutDuration;
+		motor->syncwordTimeout = motor->timeoutTime;
 	}
 }
 
