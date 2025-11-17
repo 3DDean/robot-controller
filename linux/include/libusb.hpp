@@ -430,7 +430,7 @@ struct usb_device_list
 	// TODO create iterator
 
 	usb_device_list()
-		: size(0), list(nullptr) {}
+		: mSize(0), list(nullptr) {}
 
 	usb_device_list(const usb_device_list &) = delete;
 
@@ -438,7 +438,7 @@ struct usb_device_list
 		: list(nullptr)
 	{
 		std::swap(list, other.list);
-		std::swap(size, other.size);
+		std::swap(mSize, other.mSize);
 	}
 
 	~usb_device_list()
@@ -459,17 +459,22 @@ struct usb_device_list
 
 	iterator end()
 	{
-		return iterator(list + size);
+		return iterator(list + mSize);
+	}
+
+	int size() const
+	{
+		return mSize;
 	}
 
   private:
 	friend struct usb_context;
-	usb_device_list(int size, libusb_device **listPtr)
-		: size(size), list(listPtr)
+	usb_device_list(int mSize, libusb_device **listPtr)
+		: mSize(mSize), list(listPtr)
 	{
 	}
 
-	int size;
+	int mSize;
 	libusb_device **list;
 };
 
