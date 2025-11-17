@@ -44,7 +44,7 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 
 	for (int i = 0; i < motorCount; i++)
 	{
-		init_motor(&group->motors[i], &parameters[i], &group->heartbeatConfig);
+		init_motor(&group->motors[i], &parameters[i], &group->heartbeatConfig, &group->timeoutConfig);
 	}
 
 	group->commandFIFO.head = 0;
