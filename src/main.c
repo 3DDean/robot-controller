@@ -82,8 +82,8 @@ void init_uart()
 				.peripheral = 0,
 				.baudrate = BAUD_RATE,
 
-				.rxPin = 12,
-				.txPin = 13,
+				.rxPin = 17,
+				.txPin = 16,
 			},
 			{
 				.peripheral = 1,
