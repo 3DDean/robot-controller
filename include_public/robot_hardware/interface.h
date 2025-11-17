@@ -269,6 +269,7 @@ typedef enum command_result
 	command_failed_execution_state_not_ok,
 
 	command_failed_timeout,
+	command_failed_timeout_no_syncword,
 	command_failed_not_implemented,
 	command_failed_unknown_command,
 	command_failed_result_not_set,
