@@ -97,6 +97,7 @@ typedef struct motor_driver
 
 	uint8_t maxRetryCount;
 	uint8_t sendAttempts;
+	uint64_t startTime;
 	uint64_t timeoutTime;
 	motor_command_t activeCommand;
 	motor_command_t nextCommand;

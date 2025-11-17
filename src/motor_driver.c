@@ -672,14 +672,34 @@ void motor_communication_task(motor_driver_t *motor)
 
 			motor_response_process_command(motor);
 		}
-		else if (motor->timeoutTime < powman_timer_get_ms())
-		{
-			motor_response_finished(motor, command_failed_timeout, NULL, 0);
-		}
 		else
 		{
-			// Nothing to do so we can return
-			return;
+			if (motor->responseState == waiting_for_response_keyword)
+			{
+				//TODO make this dependant on dma transmission
+				if (motor->startTime + 8 < powman_timer_get_ms())
+				{
+					if (!motor_resend_active_command(motor))
+					{
+						motor_response_finished(motor, command_failed_timeout_no_syncword, NULL, 0);
+					}
+					else
+					{
+						motor->startTime = powman_timer_get_ms();
+					}
+
+					return;
+				}
+			}
+
+			if (motor->timeoutTime < powman_timer_get_ms())
+			{
+				motor_response_finished(motor, command_failed_timeout, NULL, 0);
+			}
+			else
+			{
+				return;
+			}
 		}
 
 		motor->responseState = waiting_for_response_keyword;
@@ -724,7 +744,8 @@ void motor_communication_task(motor_driver_t *motor)
 		motor->sendAttempts = 1;
 		motor_transfer_active_command(motor);
 
-		motor->timeoutTime = powman_timer_get_ms() + 50;
+		motor->startTime = powman_timer_get_ms();
+		motor->timeoutTime = motor->startTime + 50;
 	}
 }
 
