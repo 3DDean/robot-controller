@@ -126,6 +126,15 @@ struct motor_timeout_config
 
 typedef struct motor_timeout_config motor_timeout_config_t;
 
+struct command_timeout_config
+{
+	uint8_t syncwordTimeout;
+	uint8_t maxRetryCount;
+	uint8_t timeoutDuration;
+};
+
+typedef struct command_timeout_config command_timeout_config_t;
+
 /**
  * @brief Type corrected
  *
@@ -219,6 +228,8 @@ typedef enum command_identifier_enum
 	CLEAR_MOTION_DRIVER_ERROR = 0xC | motion_driver_command,
 	GET_MOTION_DRIVER_STATE = 0xD | motion_driver_command,
 
+	SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG = 0xE | motion_driver_command,
+	GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG = 0xF | motion_driver_command,
 	// ARM_MOTOR_COMMAND_USB = 0x20,
 	// DISARM_MOTOR_COMMAND_USB = 0x21,
 	GET_MOTOR_STATE_COMMAND_USB = 0x22,

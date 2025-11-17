@@ -513,6 +513,11 @@ motion_driver_state_enum_t differential_driver_get_state(void *driver)
 	return differentialDriver.state;
 }
 
+command_timeout_config_t* differential_driver_get_command_timeout_config(void *driver)
+{
+	return &differentialDriver.motorGroup.timeoutConfig;
+}
+
 motion_driver_t differentialMotionDriver = {
 	.init = differential_driver_init,
 	.deinit = differential_driver_deinit,
@@ -536,6 +541,9 @@ motion_driver_t differentialMotionDriver = {
 	.clear_error = differential_driver_clear_error,
 	.start_motor_initialization = differential_driver_start_motor_initialization,
 	.get_state = differential_driver_get_state,
+
+	.get_command_timeout_config = differential_driver_get_command_timeout_config,
+
 	// void* driverPrivate;
 	.driverPrivate = NULL,
 };

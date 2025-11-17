@@ -88,6 +88,8 @@ struct motion_driver
 	//TODO figure out how to notify host system that motor is ready and armed
 	motion_driver_state_enum_t (*get_state)(void*);
 
+	command_timeout_config_t* (*get_command_timeout_config)(void*);
+	
 	int (*run_task)(void *);
 
 	void *driverPrivate;
@@ -132,6 +134,9 @@ motion_driver_state_enum_t motion_driver_get_state(motion_driver_t* driver);
 uint32_t motion_driver_get_error(motion_driver_t *driver, command_result_buffer_t* error, uint32_t maxErrorSize);
 int motion_driver_clear_error(motion_driver_t *driver);
 
+void motion_driver_set_command_timeout_config(motion_driver_t *, command_timeout_config_t*);
+command_timeout_config_t* motion_driver_get_command_timeout_config(motion_driver_t*);
+	
 int motion_driver_run_task(motion_driver_t *driver);
 
 int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback, void*);

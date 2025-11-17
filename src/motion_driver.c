@@ -79,6 +79,17 @@ motion_driver_state_enum_t motion_driver_get_state(motion_driver_t *driver)
 	return driver->get_state(driver->driverPrivate);
 }
 
+void motion_driver_set_command_timeout_config(motion_driver_t *driver, command_timeout_config_t *config)
+{
+	command_timeout_config_t *targetConfig = driver->get_command_timeout_config(driver->driverPrivate);
+	*targetConfig = *config;
+}
+
+command_timeout_config_t* motion_driver_get_command_timeout_config(motion_driver_t *driver)
+{
+	return driver->get_command_timeout_config(driver->driverPrivate);
+}
+
 int motion_driver_run_task(motion_driver_t *driver)
 {
 	return driver->run_task(driver);
@@ -175,6 +186,21 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		resultBuffer->args[0] = motion_driver_get_state(driver);
 		resultBuffer->state = command_ok;
 		break;
+
+	case SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG: {
+		command_timeout_config_t *commandTimeout = READ_BUFFER(args, command_timeout_config_t);
+		motion_driver_set_command_timeout_config(driver, commandTimeout);
+		break;
+	}
+
+	case GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG: {
+		command_timeout_config_t* timeoutConfig = motion_driver_get_command_timeout_config(driver);
+		responseSize += sizeof(command_timeout_config_t);
+		memcpy(resultBuffer->args, timeoutConfig, sizeof(command_timeout_config_t));
+
+		resultBuffer->state = command_ok;
+		break;
+	}
 
 	default:
 		resultBuffer->state = command_failed_unknown_command;

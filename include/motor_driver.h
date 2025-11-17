@@ -88,14 +88,6 @@ struct motor_command
 
 typedef struct motor_command motor_command_t;
 
-struct command_timeout_config
-{
-	uint8_t syncwordTimeout;
-	uint8_t maxRetryCount;
-	uint8_t timeoutDuration;
-};
-
-typedef struct command_timeout_config command_timeout_config_t;
 
 typedef struct motor_driver
 {
