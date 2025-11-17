@@ -70,7 +70,6 @@ typedef struct motor_state
 	int32_t odometry;
 } motor_state;
 
-typedef union motor_arguments motor_arguments_t;
 
 /**
  * @brief Structure for tracking a motors command execution state
@@ -116,8 +115,7 @@ typedef struct motor_driver
 	uint8_t responseError;
 	uint8_t *responseHead;
 	uint8_t responseBuffer[64];
-	// uint8_t *responseBuffer;
-	// uint8_t packetSize;
+
 	uint8_t readRemaining;
 	uint8_t lastIndex;
 	uint8_t *receivingBuffer;
@@ -126,7 +124,6 @@ typedef struct motor_driver
 	uint8_t motionMethod;
 	// This doesn't matter too much, but if I properly implement foc control in the firmware, then it might be usefull
 	uint8_t modulationMethod;
-	// uint8_t receivingBuffer[94];
 
 	uint8_t lastSyncword;
 
