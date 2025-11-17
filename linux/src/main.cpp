@@ -54,135 +54,324 @@ void iso_packet_handle_transfer_callback(struct libusb_transfer *transfer)
 	}
 }
 
-int main(void)
+usb_device_handle open_device(usb_device_list &deviceList)
 {
-	usb_library usbLibrary; // Initialize the library
-	usbLibrary.set_debug(LIBUSB_LOG_LEVEL_INFO);
-
-	usb_context usbContext = usbLibrary.get_context(); // Get the context object so you can work on the thing
-
-	usb_device_handle deviceHandle;
-	for (usb_device device : usbContext.get_device_list())
+	for (usb_device device : deviceList)
 	{
 		struct libusb_device_descriptor descriptor = device.get_device_descriptor();
 
 		if (descriptor.idVendor == 0x3DDE)
 		{
-			deviceHandle = device.open();
+			return std::move(device.open());
 		}
 	}
+	return std::move(usb_device_handle());
+}
 
-	if (deviceHandle.is_good())
+struct robot_controller
+{
+	robot_controller()
 	{
-		motor_hardware motorHardware(std::move(deviceHandle));
-
-		// if (int result = motorHardware.set_motor_heartbeat_config(3, 150, 50); result != 0)
-		// {
-		// 	std::cout << "Failed to set motor heartbeat " << result << "\n";
-		// }
-		// else
-		// {
-		// 	std::cout << "Successfully set motor heartbeat\n";
-		// }
-
-		// if(int result = motorHardware.set_motor_timeout_config(0,	250); result != 0)
-		// {
-		// 	std::cout << "Failed to set motor timeout " << result << "\n";
-		// }
-		// else
-		// {
-		// 	std::cout << "Successfully set motor timeout\n";
-		// }
-
-		// if (int result = motorHardware.set_motion_control_method(velocity_motor_control_motion_control_method); result != 0)
-		// {
-		// 	std::cout << "Failed to set motion control method " << result << "\n";
-		// }
-		// else
-		// {
-		// 	std::cout << "Successfully set motion control mode\n";
-		// }
-		for(std::size_t i = 0; i < 3; i++)
-		{
-		
-		
-		// std::this_thread::sleep_for(std::chrono::milliseconds(100));
-		// if (int result = motorHardware.set_velocity(0, 0); result != 0)
-		// {
-		// // 	std::cout << "Failed to set velocity " << result << "\n";
-		// // }
-		// // else
-		// // {
-		// // 	std::cout << "Successfully set velocity\n";
-		// }
-
-		motorHardware.get_motion_driver_error();
-		motorHardware.clear_motion_driver_error();
-		std::this_thread::sleep_for(std::chrono::milliseconds(100));
-		motorHardware.initialize_motor(false);
-		std::this_thread::sleep_for(std::chrono::milliseconds(100));
-		motorHardware.get_motion_driver_error();
-
-		std::this_thread::sleep_for(std::chrono::milliseconds(100));
-		if (int result = motorHardware.arm_motor(); result != 0)
-		{
-		// 	std::cout << "Failed to arm motor " << result << "\n";
-		// }
-		// else
-		// {
-		// 	std::cout << "Successfully armed motor\n";
-		}
-
-		float linearSpeed = 5;
-		float rotationalSpeed = 3;
-
-		// Low frequencys cause a sudden motor kick, idk why
-		uint8_t frequency = 20;
-		// Stupid keep alive
-		for (size_t i = 0; i < (2000 / frequency); i++)
-		{
-			if (int result = motorHardware.set_velocity(linearSpeed, rotationalSpeed); result != 0)
-			{
-			// 	std::cout << "Failed to set velocity " << result << "\n";
-			// }
-			// else
-			// {
-			// 	std::cout << "Successfully set velocity\n";
-			}
-			std::this_thread::sleep_for(std::chrono::milliseconds(frequency));
-		}
-
-		if (int result = motorHardware.disarm_motor(); result != 0)
-		{
-		// 	std::cout << "Failed to disarm motor " << result << "\n";
-		// }
-		// else
-		// {
-		// 	std::cout << "Successfully disarmed motor\n";
-		}
-		}
-
-		/* Odometry processing
-		const size_t count = 16;
-
-		imu idomBuffer[count];
-		deviceHandle.schedule_iso_packets(0x83, (uint8_t *)idomBuffer, sizeof(idomBuffer[0]), count, iso_packet_handle_transfer_callback, nullptr);
-
-		for (size_t i = 0; i < 150; i++)
-		{
-			int rc = usbContext.handle_events();
-			if (rc != LIBUSB_SUCCESS)
-			{
-			}
-
-			std::this_thread::sleep_for(std::chrono::milliseconds(100));
-		}
-		*/
 	}
-	else
-		std::cout << "Failed to find compatable device\n";
 
+	/*
+		Motion driver initialization end states
+			Motion driver ready
+			Motion driver error
+				Recoverable
+				Unrecoverable
+
+	*/
+
+	bool clear_error()
+	{
+		device_response response;
+		LOG_DATA("clearing motion driver error\n");
+		if (!motorHardware.get_motion_driver_error(response))
+		{
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			get_motion_driver_command_response_string(GET_MOTION_DRIVER_ERROR, response.args);
+		}
+		else if (response.state != command_failed_no_error_to_get)
+		{
+			LOG_DATA("Failed to clear motion error %i\n", response.state);
+
+			return false;
+		}
+
+		if (!motorHardware.clear_motion_driver_error(response))
+		{
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state != command_ok && response.state != command_failed_no_error_to_clear)
+		{
+			LOG_DATA("Failed to clear motion error %i\n", response.state);
+
+			return false;
+		}
+		return true;
+	}
+	//
+	// TODO clean up error handlings
+	// Results of this should be
+	bool initialize_motor(usb_device_list &deviceList)
+	{
+		usb_device_handle deviceHandle = open_device(deviceList);
+		if (deviceHandle.is_good())
+		{
+			motorHardware = motor_hardware(std::move(deviceHandle));
+
+			device_response response;
+
+			int commandAttempts = 0;
+			const int maxGetStatusAttempts = 10;
+			if (!clear_error())
+			{
+				if (!motorHardware.is_good())
+					return false;
+			}
+
+			LOG_DATA("Initializing motor\n");
+
+			if (!motorHardware.initialize_motion_driver(response, false))
+			{
+				if (!motorHardware.is_good())
+					return false;
+			}
+			else if (response.state != command_ok)
+			{
+				if (response.state == command_failed_motor_already_initialized)
+					return true;
+
+				LOG_DATA("Failed to motor initialization\n");
+
+				return false;
+			}
+
+			do
+			{
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
+				if (!motorHardware.get_motion_driver_state(response))
+				{
+					if (!motorHardware.is_good())
+						return false;
+				}
+				else if (response.state == command_ok)
+				{
+					switch (*(motion_driver_state_enum_t *)response.args)
+					{
+					case motion_driver_initializing:
+						break;
+					case motion_driver_ready:
+						LOG_DATA("Initialization succeeded\n");
+						return true;
+					case motion_driver_failure:
+						LOG_DATA("Initialization failed\n");
+						motorHardware = motor_hardware();
+						return false;
+					}
+				}
+				else
+				{
+					LOG_DATA("Failed get state %i\n", response.state);
+				}
+
+				if (commandAttempts++ == maxGetStatusAttempts)
+				{
+					LOG_DATA("Initiation timed out %i\n", response.state);
+					return false;
+				}
+			} while (true);
+		}
+		return false;
+	}
+
+	bool is_good()
+	{
+		return motorHardware.is_good();
+	}
+
+	bool arm_motion()
+	{
+		device_response response;
+		LOG_DATA("Arming motor\n");
+		if (!motorHardware.arm_motor(response))
+		{
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			return true;
+		}
+		else
+		{
+			if (response.state == command_failed_incorrect_motion_mode)
+			{
+				motorHardware = motor_hardware();
+			}
+			if (response.state == command_failed_motion_driver_motor_error)
+			{
+				get_motion_driver_command_response_string(ARM_MOTION_DRIVER, (uint8_t *)&response);
+				// clear_error();
+				return false;
+			}
+
+			LOG_DATA("Failed to arm motor %i\n", response.state);
+		}
+		return false;
+	}
+
+	bool disarm_motion()
+	{
+		device_response response;
+
+		LOG_DATA("Disarming motor\n");
+		if (!motorHardware.arm_motor(response))
+		{
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			return true;
+		}
+		else
+		{
+			LOG_DATA("Failed to disarm motor %i\n", response.state);
+		}
+
+		return false;
+	}
+
+	bool set_velocity(float linear, float rotational)
+	{
+		device_response response;
+
+		LOG_DATA("Setting Velocity %f, %f\n", linear, rotational);
+
+		if (!motorHardware.set_velocity(response, linear, rotational))
+		{
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			return true;
+		}
+		else
+		{
+			LOG_DATA("Failed to set velocity %i\n", response.state);
+			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+		}
+
+		return false;
+	}
+
+  private:
+	motor_hardware motorHardware;
+};
+
+void test_robot_linear_motion(robot_controller &robot, float linearTarget, int increments, float rotationAmount, int64_t timePerIncrement)
+{
+	LOG_DATA("Starting linear test\n");
+	if (!robot.set_velocity(0, 0))
+	{
+		LOG_DATA("Failed to clear velocity\n");
+		return;
+	}
+
+	if (!robot.arm_motion())
+		return;
+
+	float increment = linearTarget / (float)increments;
+
+	for (std::size_t i = 0; i < increments; i++)
+	{
+		if (!robot.set_velocity(increment * i, rotationAmount))
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(250));
+			LOG_DATA("Linear test failed\n");
+			return;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(timePerIncrement));
+	}
+
+	for (std::size_t i = 0; i < increments; i++)
+	{
+		if (!robot.set_velocity(linearTarget - increment * i, rotationAmount))
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(250));
+			LOG_DATA("Linear test failed\n");
+			return;
+		}
+		std::this_thread::sleep_for(std::chrono::milliseconds(timePerIncrement));
+	}
+
+	if (!robot.disarm_motion())
+	{
+		LOG_DATA("Faild to disarm motor\n");
+		return;
+	}
 	std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+}
+
+int main(void)
+{
+	usb_library usbLibrary; // Initialize the library
+	usb_context usbContext = usbLibrary.get_context();
+	bool doRun = true;
+
+	robot_controller robot;
+	int loops = 0;
+
+	while (doRun)
+	{
+		LOG_DATA("\nLoop count %i\n", loops++);
+
+		if (!robot.is_good())
+		{
+			bool motorInitialized = false;
+			do
+			{
+				usb_device_list deviceList = usbContext.get_device_list();
+
+				motorInitialized = robot.initialize_motor(deviceList);
+
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
+			} while (!motorInitialized);
+		}
+		else
+		{
+			int modifier = rand() % 20;
+			test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
+			std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+		}
+	}
+
+	/* Odometry processing
+	const size_t count = 16;
+
+	imu idomBuffer[count];
+	deviceHandle.schedule_iso_packets(0x83, (uint8_t *)idomBuffer, sizeof(idomBuffer[0]), count, iso_packet_handle_transfer_callback, nullptr);
+
+	for (size_t i = 0; i < 150; i++)
+	{
+		int rc = usbContext.handle_events();
+		if (rc != LIBUSB_SUCCESS)
+		{
+		}
+
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	}
+	*/
+	// }
+	// else
 
 	return 0;
 }

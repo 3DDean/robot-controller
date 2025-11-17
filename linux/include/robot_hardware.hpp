@@ -3,8 +3,8 @@
 #include "robot_hardware/interface.h"
 #include <cassert>
 #include <cstring>
-#include <sstream>
 #include <iostream>
+#include <sstream>
 
 #pragma pack(1)
 template <typename... T>
@@ -122,6 +122,8 @@ inline const char *get_response_state_string(uint8_t state)
 		return "previous_error_not_cleared";
 	case command_failed_motor_already_initialized:
 		return "motor_already_initialized";
+	case command_failed_timeout_no_syncword:
+		return "command_failed_timeout_no_syncword";
 
 	default:
 		return "unknown state";
@@ -523,9 +525,24 @@ inline void get_motion_driver_command_response_string(uint32_t command, uint8_t 
 	std::cout << "\n";
 }
 
+struct device_response
+{
+	uint8_t command;
+	uint8_t state;
+	uint8_t argSize;
+	uint8_t args[64 - 3];
+};
+
+#define LOG_DATA(...) printf(__VA_ARGS__);
+
+/**
+ * @brief Manages motor hardware
+ *
+ */
 struct motor_hardware
 {
-	motor_hardware(){
+	motor_hardware()
+	{
 	}
 
 	motor_hardware(usb_device_handle &&handle)
@@ -539,214 +556,62 @@ struct motor_hardware
 		//  deviceHandle.set_configuration(0);
 		deviceHandle.claim_interface(0);
 	}
-	// motor_hardware&& operator=(usb_device_handle &&handle)
-	// {
-	// 	deviceHandle = std::move(handle);
-	// 	return std::move(*this);
-	// }
 
-	int arm_motor()
+	//TODO add imu sensor readings
+	//TODO Add commands setting motion_control_command_timeout_congfig 
+
+	bool arm_motor(device_response &response)
 	{
-		command_response response = send_command(ARM_MOTION_DRIVER);
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(ARM_MOTION_DRIVER, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, ARM_MOTION_DRIVER);
 	}
 
-	int disarm_motor()
+	bool disarm_motor(device_response &response)
 	{
-		command_response response = send_command(DISARM_MOTION_DRIVER);
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(DISARM_MOTION_DRIVER, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, DISARM_MOTION_DRIVER);
 	}
 
-	int set_motion_control_method(uint8_t motionMethod)
+	bool set_velocity(device_response &response, float linear, float rotational)
 	{
-		command_response response = send_command(SET_MOTION_CONTROL_METHOD_COMMAND_USB, motionMethod);
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(SET_MOTION_CONTROL_METHOD_COMMAND_USB, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, SET_VELOCITY_TARGET_MOTION_DRIVER, velocity_target_t{{linear, 0, 0}, {0, 0, rotational}});
 	}
 
-	int set_modulation_method(uint8_t motionMethod)
+	bool set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
 	{
-		command_response response = send_command(SET_MOTION_CONTROL_METHOD_COMMAND_USB, motionMethod);
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(SET_MOTION_CONTROL_METHOD_COMMAND_USB, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, SET_MOTOR_HEARTBEAT_CONFIG_USB, motor_heartbeat_config_packed{
+																			 .retries = retries,
+																			 .periodMS = periodMS,
+																			 .timeoutMS = timeoutMS,
+																		 });
 	}
 
-	int set_velocity(float linear, float rotational)
+	// This one probably shouldn't
+	bool set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS)
 	{
-		command_response response = send_command(SET_VELOCITY_TARGET_MOTION_DRIVER, velocity_target_t{
-																						{linear, 0, 0},
-																						{0, 0, rotational}});
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, response.buffer);
-
-		return response.buffer[1];
-	}
-
-	int set_motor_heartbeat_config(uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
-	{
-		command_response response =
-			send_command(SET_MOTOR_HEARTBEAT_CONFIG_USB, motor_heartbeat_config_packed{
-															 .retries = retries,
-															 .periodMS = periodMS,
-															 .timeoutMS = timeoutMS,
-														 });
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(SET_MOTOR_HEARTBEAT_CONFIG_USB, response.buffer);
-
-		return response.buffer[1];
-	}
-
-	int set_motor_timeout_config(motor_timeout_behavior_t behavior, uint16_t periodMS)
-	{
-		command_response response =
-			send_command(SET_MOTOR_TIMEOUT_CONFIG_USB, motor_timeout_config{
-														   .behavior = behavior,
-														   .periodMS = periodMS,
-													   });
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(SET_MOTOR_TIMEOUT_CONFIG_USB, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, SET_MOTOR_TIMEOUT_CONFIG_USB, motor_timeout_config{
+																		   .behavior = behavior,
+																		   .periodMS = periodMS,
+																	   });
 	}
 
 	// TODO implement force option in pico firmware
-	int initialize_motion_driver(bool force)
+	bool initialize_motion_driver(device_response &response, bool force)
 	{
-		command_response response =
-			send_command(REINITIALIZE_MOTOR_MOTION_DRIVER, force);
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(REINITIALIZE_MOTOR_MOTION_DRIVER, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, REINITIALIZE_MOTOR_MOTION_DRIVER, force);
 	}
 
-	int get_motion_driver_state()
+	bool get_motion_driver_state(device_response &response)
 	{
-		command_response response =
-			send_command(GET_MOTION_DRIVER_STATE);
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(GET_MOTION_DRIVER_STATE, response.buffer);
-
-		return response.buffer[1];
+		return execute_command(response, GET_MOTION_DRIVER_STATE);
 	}
 
-	int get_motion_driver_error()
+	bool get_motion_driver_error(device_response &response)
 	{
-		command_response response =
-			send_command(GET_MOTION_DRIVER_ERROR);
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(GET_MOTION_DRIVER_ERROR, &response.buffer[3]);
-
-		return response.buffer[1];
+		return execute_command(response, GET_MOTION_DRIVER_ERROR);
 	}
 
-	int clear_motion_driver_error()
+	bool clear_motion_driver_error(device_response &response)
 	{
-		command_response response =
-			send_command(CLEAR_MOTION_DRIVER_ERROR);
-
-		if (response.transferred == 0)
-			return command_transfer_failed;
-
-		if (response.received == 0)
-			return (int)command_no_response_received;
-
-		int result = response.buffer[1];
-		get_motion_driver_command_response_string(CLEAR_MOTION_DRIVER_ERROR, response.buffer);
-
-		return response.buffer[1];
-	}
-
-	template <typename... T>
-	command_response send_command(uint32_t commandID, T... args)
-	{
-		motor_hardware_command<T...> command(commandID, args...);
-		command_response response;
-		std::memset(response.buffer, 0, sizeof(response.buffer));
-
-		deviceHandle.bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), &response.transferred, 50);
-		if (response.transferred)
-			deviceHandle.bulk_transfer(0x81, &(response.buffer[0]), sizeof(response.buffer), &response.received, 200);
-
-		return std::move(response);
-		// deviceHandle.bulk_transfer(0x01, );
+		return execute_command(response, CLEAR_MOTION_DRIVER_ERROR);
 	}
 
 	bool is_good()
@@ -754,19 +619,82 @@ struct motor_hardware
 		return deviceHandle.is_good();
 	}
 
+  private:
+	bool process_libusb_result(libusb_error result)
+	{
+		switch (result)
+		{
+		case LIBUSB_SUCCESS:
+			return true;
+		case LIBUSB_ERROR_TIMEOUT:
+		case LIBUSB_ERROR_BUSY:
+		case LIBUSB_ERROR_INTERRUPTED:
+			break;
+		default:
+			deviceHandle = usb_device_handle();
+			break;
+		}
+		LOG_DATA("Command failed with %i", result);
+		return false;
+	}
+
+	/**
+	 * @brief
+	 *
+	 * @param response
+	 * @param commandID
+	 * @param args
+	 * @return true
+	 * @return false
+	 */
+	template <typename... T>
+	bool execute_command(device_response &response, uint32_t commandID, T... args)
+	{
+		if (send_command_packet(commandID, args...) == false)
+		{
+			// errorStage = command_stage_send;
+			return false;
+		}
+
+		if (read_result((uint8_t *)&response, sizeof(response), 200) == false)
+		{
+			// errorStage = command_stage_response;
+			return false;
+		}
+		return true;
+	}
+
+	template <typename... T>
+	bool send_command_packet(uint32_t commandID, T... args)
+	{
+		int transferredBytes = 0;
+		motor_hardware_command<T...> command(commandID, args...);
+		libusb_error result = bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), 50, transferredBytes);
+
+		if (process_libusb_result(result) == false)
+			return false;
+
+		if (transferredBytes != sizeof(command))
+		{
+			return false;
+		}
+		return true;
+	}
+
+	bool read_result(uint8_t *data, size_t size, unsigned int timeout)
+	{
+		int transferredBytes = 0;
+		libusb_error result = bulk_transfer(0x81, data, size, timeout, transferredBytes);
+
+		return process_libusb_result(result);
+	}
+
+	libusb_error bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes)
+	{
+		return deviceHandle.bulk_transfer(endpoint, data, size, &transferredBytes, timeout);
+	}
+
 	// TODO implement other commands
-
-	// template <typename T>
-	// void send_command(void *command, uint32_t size)
-	// {
-	// 	// motor_hardware_command<velocity_target_t> command(command, args);
-
-	// 	deviceHandle.bulk_transfer(0x01, command, size, &transferred, 100);
-	// 	if (transferred == 0)
-	// 	{
-	// 		// Failed
-	// 	}
-	// }
 
 	usb_device_handle deviceHandle;
 };
