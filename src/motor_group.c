@@ -29,6 +29,13 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 		.heartbeatFailureCallback = heartbeatFailureCallback,
 		.heartbeatFailureUserData = heartbeatFailureUsrPtr,
 	};
+
+	group->timeoutConfig = (command_timeout_config_t){
+		.syncwordTimeout = 8,
+		.maxRetryCount = 3,
+		.timeoutDuration = 50,
+	};
+
 	group->resultFinishedMask = 0;
 	for (int i = 0; i < motorCount; i++)
 	{

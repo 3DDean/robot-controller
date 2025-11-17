@@ -245,7 +245,7 @@ const uart_driver_t uartDriverMotorDriver =
 		.addressMatchCallback = uart_address_match_motor_driver_callback,
 		.receptionError = uart_reception_error_motor_driver_callback};
 
-void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig)
+void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig, command_timeout_config_t *timeoutConfig)
 {
 	// TODO init communication protocol
 	driver->uartInstance = parameters->uartInstance;
@@ -255,6 +255,7 @@ void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, mot
 	driver->activeCommand.timeout = 0;
 	driver->maxRetryCount = 3;
 	driver->heartbeatConfig = heartbeatConfig;
+	driver->timeoutConfig = timeoutConfig;
 
 	init_motor_dma_transmission_channel(driver);
 	init_motor_dma_reception_channel(driver, parameters->receivingBuffer);
@@ -677,7 +678,7 @@ void motor_communication_task(motor_driver_t *motor)
 			if (motor->responseState == waiting_for_response_keyword)
 			{
 				//TODO make this dependant on dma transmission
-				if (motor->startTime + 8 < powman_timer_get_ms())
+				if (motor->syncwordTimeout < powman_timer_get_ms())
 				{
 					if (!motor_resend_active_command(motor))
 					{
@@ -685,7 +686,7 @@ void motor_communication_task(motor_driver_t *motor)
 					}
 					else
 					{
-						motor->startTime = powman_timer_get_ms();
+						motor->syncwordTimeout = powman_timer_get_ms() + motor->timeoutConfig->syncwordTimeout;
 					}
 
 					return;
@@ -713,7 +714,7 @@ void motor_communication_task(motor_driver_t *motor)
 			motor->activeCommand = motor->nextCommand;
 			motor->nextCommand.buffer = 0;
 			motor->nextCommand.timeout = 0;
-			motor->maxRetryCount = 3;
+			motor->maxRetryCount = motor->timeoutConfig->maxRetryCount;
 		}
 		else
 		{
@@ -744,8 +745,9 @@ void motor_communication_task(motor_driver_t *motor)
 		motor->sendAttempts = 1;
 		motor_transfer_active_command(motor);
 
-		motor->startTime = powman_timer_get_ms();
-		motor->timeoutTime = motor->startTime + 50;
+		uint64_t startTime = powman_timer_get_ms();
+		motor->syncwordTimeout = startTime + motor->timeoutConfig->syncwordTimeout;
+		motor->timeoutTime = startTime + motor->timeoutConfig->timeoutDuration;
 	}
 }
 

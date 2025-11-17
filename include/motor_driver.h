@@ -88,6 +88,15 @@ struct motor_command
 
 typedef struct motor_command motor_command_t;
 
+struct command_timeout_config
+{
+	uint8_t syncwordTimeout;
+	uint8_t maxRetryCount;
+	uint8_t timeoutDuration;
+};
+
+typedef struct command_timeout_config command_timeout_config_t;
+
 typedef struct motor_driver
 {
 	struct uart_instance *uartInstance;
@@ -97,12 +106,14 @@ typedef struct motor_driver
 
 	uint8_t maxRetryCount;
 	uint8_t sendAttempts;
-	uint64_t startTime;
+	uint64_t syncwordTimeout;
 	uint64_t timeoutTime;
 	motor_command_t activeCommand;
 	motor_command_t nextCommand;
 
 	motor_heartbeat_config_t *heartbeatConfig;
+	command_timeout_config_t *timeoutConfig;
+
 	// Number of failed heartbeats in a row
 	uint32_t failedHeartbeats;
 	uint64_t nextHeartbeatTime;
@@ -143,7 +154,7 @@ struct motor_init_parameters
 typedef struct motor_init_parameters motor_init_parameters_t;
 
 // TODO implement and replace with communication driver
-void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig);
+void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig, command_timeout_config_t *timeoutConfig);
 
 void queue_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userPtr, uint32_t userData);
 void write_packet(uint8_t *buffer, uint8_t commandID, const void *const data, uint8_t size);

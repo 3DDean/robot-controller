@@ -48,6 +48,7 @@ struct motor_group
 	motor_group_command_fifo_t commandFIFO;
 
 	motor_heartbeat_config_t heartbeatConfig;
+	command_timeout_config_t timeoutConfig;
 
 	motor_driver_t motors[];
 };
