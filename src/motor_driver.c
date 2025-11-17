@@ -224,13 +224,17 @@ void uart_address_match_motor_driver_callback(void *userData)
 
 void uart_reception_error_motor_driver_callback(void *userData, uart_reception_error_t errorType)
 {
+	motor_driver_t *driver = (motor_driver_t *)userData;
+
 	switch (errorType)
 	{
 	case uart_receiver_timeout:
 		break;
 	case uart_framing_error:
+		driver->responseError = 1;
 		break;
 	case uart_parity_error:
+		driver->responseError = 1;
 		break;
 	}
 }
@@ -317,12 +321,14 @@ void motor_transfer_active_command(motor_driver_t *motor)
 	dma_channel_transfer_from_buffer_now(motor->transmissionDmaChannel, motor->activeCommand.buffer, packetSize);
 	motor->responseState = waiting_for_response_keyword;
 	motor->responseHead = motor->responseBuffer;
+	motor->responseError = 0;
 }
 
 int motor_resend_active_command(motor_driver_t *motor)
 {
 	if (motor->sendAttempts < motor->maxRetryCount)
 	{
+		motor->responseError = 0;
 		motor->sendAttempts++;
 		motor_transfer_active_command(motor);
 		return 1;
@@ -437,7 +443,7 @@ int motor_response_data_corruption_check(motor_driver_t *const motor)
 	const uint16_t calculatedChecksum = compute_crc_checksum(motor->responseBuffer, dataSize);
 	const uint16_t packetCheckSum = get_motor_packet_checksum((motor_command_packet_t*)motor->responseBuffer);
 
-	if (calculatedChecksum != packetCheckSum)
+	if (calculatedChecksum != packetCheckSum || motor->responseError == 1)
 	{
 		const uint8_t sentCommandID =  motor->activeCommand.buffer->commandId;
 

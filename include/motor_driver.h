@@ -110,6 +110,7 @@ typedef struct motor_driver
 
 	response_state_t responseState;
 
+	uint8_t responseError;
 	uint8_t *responseHead;
 	uint8_t responseBuffer[64];
 	// uint8_t *responseBuffer;
