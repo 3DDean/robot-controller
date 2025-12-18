@@ -85,6 +85,7 @@ struct motion_driver
 
 	command_timeout_config_t* (*get_command_timeout_config)(void*);
 	motor_heartbeat_config_t* (*get_motor_heartbeat_config)(void*);
+	motor_driver_t* (*get_motor)(void *driver, identifier_t identifier);
 
 	int (*run_task)(void *);
 
@@ -135,6 +136,8 @@ command_timeout_config_t* motion_driver_get_command_timeout_config(motion_driver
 
 void motion_driver_set_motor_heartbeat_config(motion_driver_t *driver, motor_heartbeat_config_packed_t *config);
 motor_heartbeat_config_packed_t motion_driver_get_motor_heartbeat_config(motion_driver_t *driver);
+
+motor_driver_t* motion_driver_get_motor(motion_driver_t *driver, uint8_t identifier);
 
 int motion_driver_run_task(motion_driver_t *driver);
 

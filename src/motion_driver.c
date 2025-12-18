@@ -109,6 +109,11 @@ motor_heartbeat_config_packed_t motion_driver_get_motor_heartbeat_config(motion_
 	};
 }
 
+motor_driver_t* motion_driver_get_motor(motion_driver_t *driver, uint8_t identifier)
+{
+	return driver->get_motor(driver, identifier);
+}
+
 int motion_driver_run_task(motion_driver_t *driver)
 {
 	return driver->run_task(driver);

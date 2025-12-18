@@ -523,6 +523,13 @@ motor_heartbeat_config_t* differential_driver_get_motor_heartbeat_config(void *d
 	return &differentialDriver.motorGroup.heartbeatConfig;
 }
 
+motor_driver_t *differential_driver_get_motor(void *driver, uint32_t index)
+{
+	if (index < 2)
+		return &differentialDriver.motors[index];
+	return NULL;
+}
+
 motion_driver_t differentialMotionDriver = {
 	.init = differential_driver_init,
 	.deinit = differential_driver_deinit,
@@ -549,6 +556,7 @@ motion_driver_t differentialMotionDriver = {
 
 	.get_command_timeout_config = differential_driver_get_command_timeout_config,
 	.get_motor_heartbeat_config = differential_driver_get_motor_heartbeat_config,
+	.get_motor = differential_driver_get_motor,
 
 	// void* driverPrivate;
 	.driverPrivate = NULL,
