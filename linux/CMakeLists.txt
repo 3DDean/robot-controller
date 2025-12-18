@@ -3,7 +3,9 @@ project(hardware_controller_linux_driver VERSION 0.1.0 LANGUAGES C CXX)
 
 set(SOURCE_FILES 
 	main.cpp
-	libusb.cpp)
+	libusb.cpp
+	checksum.cpp
+	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
 
