@@ -513,12 +513,12 @@ motion_driver_state_enum_t differential_driver_get_state(void *driver)
 	return differentialDriver.state;
 }
 
-command_timeout_config_t* differential_driver_get_command_timeout_config(void *driver)
+command_timeout_config_t *differential_driver_get_command_timeout_config(void *driver)
 {
 	return &differentialDriver.motorGroup.timeoutConfig;
 }
 
-motor_heartbeat_config_t* differential_driver_get_motor_heartbeat_config(void *driver)
+motor_heartbeat_config_t *differential_driver_get_motor_heartbeat_config(void *driver)
 {
 	return &differentialDriver.motorGroup.heartbeatConfig;
 }
