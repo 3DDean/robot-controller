@@ -127,7 +127,7 @@ void copy_packet(uint8_t *src, uint8_t *dst)
 }
 
 // motor_command_t functions
-inline motor_command_t init_motor_command(uint8_t *buffer, motor_command_callback_func callback, void *userPtr, uint32_t userData, uint64_t timeout)
+motor_command_t init_motor_command(uint8_t *buffer, motor_command_callback_func callback, void *userPtr, uint32_t userData, uint64_t timeout)
 {
 	motor_command_t command =
 		{
