@@ -47,6 +47,7 @@ union motor_response_structures {
 	pid_performance_metrics_packed getPidPreformanceMetrics;
 	motor_state_packed motorState;
 	motor_timeout_config_t motorTimeoutConfig;
+	uint8_t data[64 - sizeof(command_result_buffer_t)];
 };
 
 typedef union motor_response_structures motor_response_structures_t;
@@ -55,45 +56,6 @@ typedef union motor_response_structures motor_response_structures_t;
 
 uint32_t loopCount;
 uint32_t packetErrorCOunt = 0;
-
-uint8_t convert_to_motor_usb_command(uint8_t motorNativeCommand)
-{
-	switch (motorNativeCommand)
-	{
-	// case ARM_MOTOR_COMMAND:
-	// 	return ARM_MOTOR_COMMAND_USB;
-
-	// case DISARM_MOTOR_COMMAND:
-	// 	return DISARM_MOTOR_COMMAND_USB;
-
-	case GET_MOTOR_STATE_COMMAND:
-		return GET_MOTOR_STATE_COMMAND_USB;
-
-	case GET_MOTOR_CONTROL_CONFIG_COMMAND:
-		return GET_MOTOR_CONTROL_CONFIG_USB;
-
-	case SET_MODULATION_METHOD_MOTOR_COMMAND:
-		return SET_MODULATION_METHOD_MOTOR_USB;
-
-	case SET_MOTION_METHOD_MOTOR_COMMAND:
-		return SET_MOTION_CONTROL_METHOD_COMMAND_USB;
-
-	case GET_MOTOR_PID_PARAMETERS_COMMAND:
-		return GET_MOTOR_PID_PARAMETERS_COMMAND_USB;
-
-	case SET_MOTOR_PID_PARAMETERS_COMMAND:
-		return SET_MOTOR_PID_PARAMETERS_COMMAND_USB;
-
-	case START_MEASURING_PID_METRICS_COMMAND:
-		return START_MEASURING_PID_METRICS_COMMAND_USB;
-
-	case STOP_MEASURING_PID_METRICS_COMMAND:
-		return STOP_MEASURING_PID_METRICS_COMMAND_USB;
-
-	case GET_MOTOR_MEASURED_PID_METRICS_COMMAND:
-		return GET_MEASURED_PID_METRICS_COMMAND_USB;
-	}
-}
 
 // Assumes buffer is good
 void write_packet(uint8_t *buffer, uint8_t commandID, const void *const data, uint8_t size)
@@ -669,7 +631,13 @@ void motor_response_process_command(motor_driver_t *const motor)
 		float setpoint = fixed_to_float(value);
 		motor->setPointChange = motor->setPoint - setpoint;
 		motor->setPoint = setpoint;
+		break;
 	}
+	default:
+		// This should be safe to do because response size is clamped in data read function
+		memcpy(response.data, dataStart, dataSize);
+		argumentSize = dataSize;
+		break;
 	}
 
 	motor_response_finished(motor, 0, &response, argumentSize);

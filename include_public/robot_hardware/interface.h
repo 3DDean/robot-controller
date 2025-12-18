@@ -233,26 +233,11 @@ typedef enum command_identifier_enum
 	
 	SET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG = 0x10 | motion_driver_command,
 	GET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG = 0x11 | motion_driver_command,
-	// ARM_MOTOR_COMMAND_USB = 0x20,
-	// DISARM_MOTOR_COMMAND_USB = 0x21,
-	GET_MOTOR_STATE_COMMAND_USB = 0x22,
-	SET_MOTION_CONTROL_METHOD_COMMAND_USB = 0x23,
-	SET_MODULATION_METHOD_MOTOR_USB = 0x24,
-	GET_MOTOR_CONTROL_CONFIG_USB = 0x25,
 
-	// SET_VELOCITY_COMMAND_USB = 0x26,
-	GET_MOTOR_ERROR_COMMAND_USB = 0x27,
-	GET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x28,
-	SET_MOTOR_PID_PARAMETERS_COMMAND_USB = 0x29,
-	START_MEASURING_PID_METRICS_COMMAND_USB = 0x2A,
-	STOP_MEASURING_PID_METRICS_COMMAND_USB = 0x2B,
-	GET_MEASURED_PID_METRICS_COMMAND_USB = 0x2C,
+	ENABLE_MOTOR_COMMAND_PASSTHROUGH,
+	DISABLE_MOTOR_COMMAND_PASSTHROUGH,
 
-	GET_MOTOR_HEARTBEAT_CONFIG_USB = 0x2D,
-	SET_MOTOR_HEARTBEAT_CONFIG_USB = 0x2E,
-
-	GET_MOTOR_TIMEOUT_CONFIG_USB = 0x2F,
-	SET_MOTOR_TIMEOUT_CONFIG_USB = 0x30,
+	MOTOR_PASSTHROUGH_COMMAND,
 
 	NUMBER_OF_COMMAND_IDENTIFIERS
 } command_identifier_t;
@@ -302,6 +287,10 @@ typedef enum command_result
 	command_failed_motor_already_initialized,
 	command_failed_motor_responded_unknown_command,
 	command_failed_motor_checksum_check_failed,
+	command_failed_incorrect_passthrough_mode,
+
+	command_failed_passthrough_missing_syncword,
+	command_failed_passthrough_size_incorrect,
 } command_result_t;
 
 /**

@@ -273,7 +273,7 @@ struct robot_controller
 		return false;
 	}
 
-  private:
+//   private:
 	motor_hardware motorHardware;
 };
 
@@ -321,6 +321,26 @@ void test_robot_linear_motion(robot_controller &robot, float linearTarget, int i
 	std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 }
 
+void test_robot_passthrough(robot_controller &robot)
+{
+	device_response response;
+	robot.motorHardware.enable_motor_command_passthrough(response);
+
+	for (size_t i = 0; i < 10; i++)
+	{
+		uint8_t motor = i & 1 << 2;
+		if(motor)
+			motor = 1;
+
+		robot.motorHardware.set_light_state(response, motor, i & 1, i & 1 << 1);
+
+		std::this_thread::sleep_for(std::chrono::milliseconds(250));
+
+	}
+
+	robot.motorHardware.disable_motor_command_passthrough(response);
+}
+
 int main(void)
 {
 	usb_library usbLibrary; // Initialize the library
@@ -348,6 +368,7 @@ int main(void)
 		}
 		else
 		{
+			test_robot_passthrough(robot);
 			int modifier = rand() % 20;
 			test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
 			std::this_thread::sleep_for(std::chrono::milliseconds(1000));

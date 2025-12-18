@@ -99,6 +99,8 @@ void process_internally_issued_motor_command_response(command_result_buffer_t *b
 
 extern motion_driver_t *motionDriver;
 uint8_t commandNamespace;
+int motorPassThroughEnabled;
+
 void primary_system_interface_task()
 {
 	uint32_t timeout = 100;
@@ -164,6 +166,38 @@ void primary_system_interface_task()
 		void *userData = NULL;
 		commandNamespace = GET_COMMAND_NAMESPACE(header->identifier);
 		result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
+
+		switch (header->identifier)
+		{
+		case ENABLE_MOTOR_COMMAND_PASSTHROUGH:
+			motorPassThroughEnabled = 1;
+			motion_driver_disarm(motionDriver, communication_timeout_motion_driver_disarm, NULL);
+			break;
+		case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
+			motorPassThroughEnabled = 0;
+			break;
+		case MOTOR_PASSTHROUGH_COMMAND:
+			if (motorPassThroughEnabled == 1)
+			{
+				result = motion_driver_motor_command_passthrough(motionDriver, &itt, process_externally_issued_motor_command2, NULL);
+			}
+			else
+			{
+				result = -1;
+			}
+			break;
+		default:
+			if (motorPassThroughEnabled == 0)
+			{
+				result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
+			}
+			else
+			{
+				result = command_failed_incorrect_passthrough_mode;
+			}
+			break;
+		}
+
 		if (result == command_ok)
 		{
 			systemInterface.locomotionArmed = 1;

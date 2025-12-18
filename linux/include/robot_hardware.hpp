@@ -5,6 +5,7 @@
 #include <cstring>
 #include <iostream>
 #include <sstream>
+#include "checksum.h"
 
 #pragma pack(1)
 template <typename... T>
@@ -38,6 +39,30 @@ struct motor_hardware_command<T>
 
 template <typename T>
 motor_hardware_command(uint32_t, T) -> motor_hardware_command<T>;
+
+template<typename... T>
+struct motor_command_passthrough;
+
+template<typename T>
+struct motor_command_passthrough<T>
+{
+	motor_command_passthrough(uint8_t motor, uint8_t command, T arg):
+		motor(motor),
+		syncword('/'),
+		argSize(sizeof(arg) + 1),
+		command(command),
+		args(arg)
+	{
+		checksum = compute_crc_checksum(&syncword, sizeof(arg) + 3);
+	}
+
+	uint8_t motor;
+	uint8_t syncword;
+	uint8_t argSize;
+	uint8_t command;
+	T args;
+	uint16_t checksum;
+};
 
 #pragma pack()
 
@@ -170,43 +195,6 @@ inline const char *get_command_string(uint8_t command)
 	case GET_MOTION_DRIVER_STATE:
 		return "GET_MOTION_DRIVER_STATE";
 
-	// case ARM_MOTOR_COMMAND_USB:
-	// return "ARM_MOTOR_COMMAND_USB";
-	// case DISARM_MOTOR_COMMAND_USB:
-	// return "DISARM_MOTOR_COMMAND_USB";
-	case GET_MOTOR_STATE_COMMAND_USB:
-		return "GET_MOTOR_STATE_COMMAND_USB";
-	case SET_MOTION_CONTROL_METHOD_COMMAND_USB:
-		return "SET_MOTION_CONTROL_METHOD_COMMAND_USB";
-	case SET_MODULATION_METHOD_MOTOR_USB:
-		return "SET_MODULATION_METHOD_MOTOR_USB";
-	case GET_MOTOR_CONTROL_CONFIG_USB:
-		return "GET_MOTOR_CONTROL_CONFIG_USB";
-
-	// case SET_VELOCITY_COMMAND_USB:
-	// return "SET_VELOCITY_COMMAND_USB";
-	case GET_MOTOR_ERROR_COMMAND_USB:
-		return "GET_MOTOR_ERROR_COMMAND_USB";
-	case GET_MOTOR_PID_PARAMETERS_COMMAND_USB:
-		return "GET_MOTOR_PID_PARAMETERS_COMMAND_USB";
-	case SET_MOTOR_PID_PARAMETERS_COMMAND_USB:
-		return "SET_MOTOR_PID_PARAMETERS_COMMAND_USB";
-	case START_MEASURING_PID_METRICS_COMMAND_USB:
-		return "START_MEASURING_PID_METRICS_COMMAND_USB";
-	case STOP_MEASURING_PID_METRICS_COMMAND_USB:
-		return "STOP_MEASURING_PID_METRICS_COMMAND_USB";
-	case GET_MEASURED_PID_METRICS_COMMAND_USB:
-		return "GET_MEASURED_PID_METRICS_COMMAND_USB";
-
-	case GET_MOTOR_HEARTBEAT_CONFIG_USB:
-		return "GET_MOTOR_HEARTBEAT_CONFIG_USB";
-	case SET_MOTOR_HEARTBEAT_CONFIG_USB:
-		return "SET_MOTOR_HEARTBEAT_CONFIG_USB";
-
-	case GET_MOTOR_TIMEOUT_CONFIG_USB:
-		return "GET_MOTOR_TIMEOUT_CONFIG_USB";
-	case SET_MOTOR_TIMEOUT_CONFIG_USB:
-		return "SET_MOTOR_TIMEOUT_CONFIG_USB";
 
 	default:
 		return "unknown command id";
@@ -580,7 +568,7 @@ struct motor_hardware
 
 	bool set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
 	{
-		return execute_command(response, SET_MOTOR_HEARTBEAT_CONFIG_USB, motor_heartbeat_config_packed{
+		return execute_command(response, SET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG, motor_heartbeat_config_packed{
 																			 .retries = retries,
 																			 .periodMS = periodMS,
 																			 .timeoutMS = timeoutMS,
@@ -590,7 +578,7 @@ struct motor_hardware
 	// This one probably shouldn't
 	bool set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS)
 	{
-		return execute_command(response, SET_MOTOR_TIMEOUT_CONFIG_USB, motor_timeout_config{
+		return execute_command(response, SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG, motor_timeout_config{
 																		   .behavior = behavior,
 																		   .periodMS = periodMS,
 																	   });
@@ -617,9 +605,25 @@ struct motor_hardware
 		return execute_command(response, CLEAR_MOTION_DRIVER_ERROR);
 	}
 
+	bool enable_motor_command_passthrough(device_response &response)
+	{
+		return execute_command(response, ENABLE_MOTOR_COMMAND_PASSTHROUGH);
+	}
+
+	bool disable_motor_command_passthrough(device_response &response)
+	{
+		return execute_command(response, DISABLE_MOTOR_COMMAND_PASSTHROUGH);
+	}
+
 	bool is_good()
 	{
 		return deviceHandle.is_good();
+	}
+
+	bool set_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
+	{
+		uint8_t lightState = (uint8_t)enableLowerLight | (enableUpperLight << 1);
+		return send_motor_passthrough_command(response, motor, 98, lightState);
 	}
 
   private:
@@ -639,6 +643,13 @@ struct motor_hardware
 		}
 		LOG_DATA("Command failed with %i", result);
 		return false;
+	}
+
+	template<typename... ArgsT>
+	bool send_motor_passthrough_command(device_response &response, uint8_t motor, uint8_t nativeCommand, ArgsT... args)
+	{
+		return execute_command(response, MOTOR_PASSTHROUGH_COMMAND, 
+			motor_command_passthrough<ArgsT...>(motor, nativeCommand, args...));
 	}
 
 	/**

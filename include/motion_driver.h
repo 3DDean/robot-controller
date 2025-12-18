@@ -143,4 +143,5 @@ int motion_driver_run_task(motion_driver_t *driver);
 
 int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback, void*);
 
+int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_finished_callback, void*);
 #endif
