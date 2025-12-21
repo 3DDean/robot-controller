@@ -200,7 +200,7 @@ struct robot_controller
 	{
 		device_response response;
 		LOG_DATA("Arming motor\n");
-		if (!motorHardware.arm_motor(response))
+		if (!motorHardware.arm_motion(response))
 		{
 			if (!motorHardware.is_good())
 				return false;
@@ -232,7 +232,7 @@ struct robot_controller
 		device_response response;
 
 		LOG_DATA("Disarming motor\n");
-		if (!motorHardware.arm_motor(response))
+		if (!motorHardware.disarm_motion(response))
 		{
 			if (!motorHardware.is_good())
 				return false;
@@ -255,7 +255,7 @@ struct robot_controller
 
 		LOG_DATA("Setting Velocity %f, %f\n", linear, rotational);
 
-		if (!motorHardware.set_velocity(response, linear, rotational))
+		if (!motorHardware.set_motion_velocity(response, linear, rotational))
 		{
 			if (!motorHardware.is_good())
 				return false;

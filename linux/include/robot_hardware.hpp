@@ -551,17 +551,17 @@ struct motor_hardware
 	//TODO add imu sensor readings
 	//TODO Add commands setting motion_control_command_timeout_congfig 
 
-	bool arm_motor(device_response &response)
+	bool arm_motion(device_response &response)
 	{
 		return execute_command(response, ARM_MOTION_DRIVER);
 	}
 
-	bool disarm_motor(device_response &response)
+	bool disarm_motion(device_response &response)
 	{
 		return execute_command(response, DISARM_MOTION_DRIVER);
 	}
 
-	bool set_velocity(device_response &response, float linear, float rotational)
+	bool set_motion_velocity(device_response &response, float linear, float rotational)
 	{
 		return execute_command(response, SET_VELOCITY_TARGET_MOTION_DRIVER, velocity_target_t{{linear, 0, 0}, {0, 0, rotational}});
 	}
