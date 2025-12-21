@@ -165,7 +165,6 @@ void primary_system_interface_task()
 		// motor_command_callback_func callback = process_externally_issued_motor_command;
 		void *userData = NULL;
 		commandNamespace = GET_COMMAND_NAMESPACE(header->identifier);
-		result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
 
 		switch (header->identifier)
 		{
