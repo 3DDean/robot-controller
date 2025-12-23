@@ -272,7 +272,8 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 void motor_passthrough_command_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
 	command_callback_data_t *callbackData = (command_callback_data_t *)(userPtr);
-
+	
+	deref_buffer((uint8_t *)response);
 	run_callback(callbackData);
 }
 
@@ -307,6 +308,7 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 			goto callback;
 		}
 
+		ref_buffer(commandStart);
 		queue_motor_command(motor, commandStart, 0, motor_passthrough_command_callback, callbackData, 0);
 		return command_ok;
 	}
