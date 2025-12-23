@@ -121,13 +121,13 @@ int motion_driver_run_task(motion_driver_t *driver)
 
 /**
  * @brief Runs command using the motion driver
- * 
- * @param driver 
- * @param identifier 
- * @param args 
- * @param callback 
- * @param userPtr 
- * @return int 
+ *
+ * @param driver Target motion driver
+ * @param identifier Command identifier
+ * @param args Arguments
+ * @param callback Callback function
+ * @param userPtr Userpointer for callback function
+ * @return int Result
  */
 int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
