@@ -129,7 +129,7 @@ struct robot_controller
 			device_response response;
 			if (!motorHardware.disable_motor_command_passthrough(response))
 			{
-				// I think this is incorrect as technically speaking we don't know 
+				// I think this is incorrect as technically speaking we don't know
 				// if the command actually when through
 				if (!motorHardware.is_good())
 				{
@@ -288,7 +288,81 @@ struct robot_controller
 		return false;
 	}
 
-//   private:
+	bool enable_motor_command_passthrough()
+	{
+		device_response response;
+
+		LOG_DATA("Enabling motor passthrough\n")
+
+		if (!motorHardware.enable_motor_command_passthrough(response))
+		{
+			LOG_DATA("Failed to enable motor passthrough due to a communication error\n");
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			return true;
+		}
+		else
+		{
+			LOG_DATA("Failed to enable motor command passthrough %i\n", response.state);
+			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+		}
+
+		return false;
+	}
+
+	bool disable_motor_command_passthrough()
+	{
+		device_response response;
+
+		LOG_DATA("Disable motor passthrough\n")
+
+		if (!motorHardware.disable_motor_command_passthrough(response))
+		{
+			LOG_DATA("Failed to disable motor passthrough due to a communication error\n");
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			return true;
+		}
+		else
+		{
+			LOG_DATA("Failed to disable motor command passthrough %i\n", response.state);
+			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+		}
+
+		return false;
+	}
+
+	bool set_light_state(uint8_t motor, bool enableLowerLight, bool enableUpperLight)
+	{
+		device_response response;
+
+		LOG_DATA("Setting light state\n")
+
+		if (!motorHardware.set_light_state(response, motor, enableLowerLight, enableUpperLight))
+		{
+			if (!motorHardware.is_good())
+				return false;
+		}
+		else if (response.state == command_ok)
+		{
+			return true;
+		}
+		else
+		{
+			LOG_DATA("Failed setting light state %i\n", response.state);
+			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+		}
+
+		return false;
+	}
+
+  private:
 	motor_hardware motorHardware;
 };
 
@@ -338,8 +412,7 @@ void test_robot_linear_motion(robot_controller &robot, float linearTarget, int i
 
 void test_robot_passthrough(robot_controller &robot)
 {
-	device_response response;
-	robot.motorHardware.enable_motor_command_passthrough(response);
+	robot.enable_motor_command_passthrough();
 
 	for (size_t i = 0; i < 10; i++)
 	{
@@ -347,13 +420,12 @@ void test_robot_passthrough(robot_controller &robot)
 		if(motor)
 			motor = 1;
 
-		robot.motorHardware.set_light_state(response, motor, i & 1, i & 1 << 1);
+		robot.set_light_state(motor, i & 1, i & 1 << 1);
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(250));
-
 	}
 
-	robot.motorHardware.disable_motor_command_passthrough(response);
+	robot.disable_motor_command_passthrough();
 }
 
 int main(void)
