@@ -591,13 +591,17 @@ struct motor_hardware
 	{
 		if (send_command_packet(commandID, args...) == false)
 		{
-			// errorStage = command_stage_send;
 			return false;
 		}
 
-		if (read_result((uint8_t *)&response, sizeof(response), 200) == false)
+		if (read_result(response, 200) == false)
 		{
-			// errorStage = command_stage_response;
+			return false;
+		}
+
+		if(response.command != commandID)
+		{
+			LOG_DATA("Command response mismatch. Sent %i, Received%i\n", commandID, response.command);
 			return false;
 		}
 		return true;
@@ -611,16 +615,20 @@ struct motor_hardware
 		libusb_error result = bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), 50, transferredBytes);
 
 		if (process_libusb_result(result) == false)
+		{
+			LOG_DATA("Communications errored on command send\n");
 			return false;
+		}
 
 		if (transferredBytes != sizeof(command))
 		{
+			LOG_DATA("Command transfer incomplete. Transferred %i, CommandSize %i\n", transferredBytes, (uint32_t)sizeof(command));
 			return false;
 		}
 		return true;
 	}
 
-	bool read_result(uint8_t *data, size_t size, unsigned int timeout);
+	bool read_result(device_response &response, unsigned int timeout);
 
 	libusb_error bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes);
 

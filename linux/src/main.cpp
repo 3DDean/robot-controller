@@ -315,7 +315,7 @@ void test_robot_linear_motion(robot_controller &robot, float linearTarget, int i
 
 	if (!robot.disarm_motion())
 	{
-		LOG_DATA("Faild to disarm motor\n");
+		LOG_DATA("Failed to disarm motor\n");
 		return;
 	}
 	std::this_thread::sleep_for(std::chrono::milliseconds(1000));

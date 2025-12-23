@@ -132,21 +132,48 @@ bool motor_hardware::motor_hardware::process_libusb_result(libusb_error result)
 	case LIBUSB_ERROR_TIMEOUT:
 	case LIBUSB_ERROR_BUSY:
 	case LIBUSB_ERROR_INTERRUPTED:
+		LOG_DATA("Communication error: %s\n\t%s\n", libusb_error_name(result), libusb_strerror(result));
 		break;
 	default:
 		deviceHandle = usb_device_handle();
+		LOG_DATA("Fatal communication error: %s\n\t%s\n", libusb_error_name(result), libusb_strerror(result));
 		break;
 	}
-	LOG_DATA("Command failed with %i\n", result);
 	return false;
 }
 
-bool motor_hardware::read_result(uint8_t *data, size_t size, unsigned int timeout)
+#define RESPONSE_HEADER_SIZE 3
+
+bool motor_hardware::read_result(device_response &response, unsigned int timeout)
 {
 	int transferredBytes = 0;
-	libusb_error result = bulk_transfer(0x81, data, size, timeout, transferredBytes);
+	libusb_error result = bulk_transfer(0x81, &response.command, sizeof(response), timeout, transferredBytes);
 
-	return process_libusb_result(result);
+	if(!process_libusb_result(result))
+	{
+		LOG_DATA("Communication error on response read\n");
+		return false;
+	}
+
+	if(transferredBytes < RESPONSE_HEADER_SIZE)
+	{
+		LOG_DATA("Response header incomplete, Received %i\n", transferredBytes);
+		return false;
+	}
+	else if(uint32_t responseSize = response.argSize + RESPONSE_HEADER_SIZE; responseSize != transferredBytes)
+	{
+		if(transferredBytes < responseSize)
+		{
+			LOG_DATA("Response incomplete. Reported Size %i, Bytes Transferred %i\n", responseSize, transferredBytes);
+		}
+		else
+		{
+			LOG_DATA("Response has more bytes than expected. Reported Size %i, Bytes Transferred %i\n", responseSize, transferredBytes);
+		}
+		return false;
+	}
+
+	return true;
 }
 
 libusb_error motor_hardware::bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes)
