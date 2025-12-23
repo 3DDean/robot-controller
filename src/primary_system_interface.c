@@ -100,6 +100,27 @@ void process_internally_issued_motor_command_response(command_result_buffer_t *b
 extern motion_driver_t *motionDriver;
 uint8_t commandNamespace;
 int motorPassThroughEnabled;
+command_result_buffer_t *primarySystemResponseBuffer;
+
+int allocate_primary_system_callback_buffer()
+{
+	if(!primarySystemResponseBuffer)
+	{
+		primarySystemResponseBuffer = (command_result_buffer_t *)get_available_buffer();
+		if (!primarySystemResponseBuffer)
+			return command_failed_to_reserve_result_buffer;
+	}
+	return command_ok;
+}
+
+void submit_primary_system_buffer(uint8_t command, uint8_t state)
+{
+	primarySystemResponseBuffer->command = command;
+	primarySystemResponseBuffer->state = state;
+	primarySystemResponseBuffer->argSize = 0;
+	process_externally_issued_motor_command2(primarySystemResponseBuffer, 3, NULL);
+	primarySystemResponseBuffer = NULL;
+}
 
 void primary_system_interface_task()
 {
@@ -110,6 +131,8 @@ void primary_system_interface_task()
 
 	while (fifo_has_data(&psiCommandBuffer))
 	{
+		allocate_primary_system_callback_buffer();
+
 		struct buffer_t currentBuffer;
 		FIFO_READ(psiCommandBuffer, currentBuffer);
 
@@ -171,9 +194,11 @@ void primary_system_interface_task()
 		case ENABLE_MOTOR_COMMAND_PASSTHROUGH:
 			motorPassThroughEnabled = 1;
 			motion_driver_disarm(motionDriver, communication_timeout_motion_driver_disarm, NULL);
+			submit_primary_system_buffer(ENABLE_MOTOR_COMMAND_PASSTHROUGH, command_ok);
 			break;
 		case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
 			motorPassThroughEnabled = 0;
+			submit_primary_system_buffer(DISABLE_MOTOR_COMMAND_PASSTHROUGH, command_ok);
 			break;
 		case MOTOR_PASSTHROUGH_COMMAND:
 			if (motorPassThroughEnabled == 1)
@@ -182,7 +207,8 @@ void primary_system_interface_task()
 			}
 			else
 			{
-				result = -1;
+				result = command_failed_incorrect_passthrough_mode;
+				submit_primary_system_buffer(MOTOR_PASSTHROUGH_COMMAND, result);
 			}
 			break;
 		default:
@@ -193,6 +219,7 @@ void primary_system_interface_task()
 			else
 			{
 				result = command_failed_incorrect_passthrough_mode;
+				submit_primary_system_buffer(header->identifier, result);
 			}
 			break;
 		}
