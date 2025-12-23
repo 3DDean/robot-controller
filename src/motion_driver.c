@@ -280,7 +280,31 @@ typedef struct motor_passthrough_command_args motor_passthrough_command_args_t;
 void motor_passthrough_command_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
 	command_callback_data_t *callbackData = (command_callback_data_t *)(userPtr);
-	
+	command_result_buffer_t *resultBuffer = callbackData->results;
+
+	if (resultBuffer->argSize)
+	{
+		motor_passthrough_command_args_t *passthroughArgs = (motor_passthrough_command_args_t *)resultBuffer->args;
+		const uint32_t totalArgSize = resultBuffer->argSize + size;
+
+		if (totalArgSize + 3 < 64)
+		{
+			memcpy(passthroughArgs->args, response, size);
+
+			resultBuffer->argSize = totalArgSize;
+		}
+		else
+		{
+			passthroughArgs->args[0] = response->command;
+			passthroughArgs->args[1] = response->state;
+
+			resultBuffer->argSize += 2;
+
+			resultBuffer->state = command_failed_result_would_overflow;
+		}
+
+		callbackData->resultSize += resultBuffer->argSize;
+	}
 	deref_buffer((uint8_t *)response);
 	run_callback(callbackData);
 }
@@ -293,9 +317,11 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 		return result;
 
 	command_result_buffer_t *resultBuffer = callbackData->results;
+	resultBuffer->command = MOTOR_PASSTHROUGH_COMMAND;
+	callbackData->resultSize = 3;
 
 	uint8_t *motorID = READ_BUFFER(args, uint8_t);
-	if(!motorID)
+	if (!motorID)
 	{
 		resultBuffer->state = command_failed_argument_missing;
 		resultBuffer->argSize = 0;
@@ -303,7 +329,7 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 		goto callback;
 	}
 
-	((motor_passthrough_command_args_t*)resultBuffer->args)->motorID = *motorID;
+	((motor_passthrough_command_args_t *)resultBuffer->args)->motorID = *motorID;
 	resultBuffer->argSize = 1;
 
 	motor_driver_t *motor = motion_driver_get_motor(driver, *motorID);

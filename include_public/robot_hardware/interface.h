@@ -292,6 +292,7 @@ typedef enum command_result
 	command_failed_passthrough_missing_syncword,
 	command_failed_passthrough_size_incorrect,
 	command_failed_argument_missing,
+	command_failed_result_would_overflow,
 } command_result_t;
 
 /**
