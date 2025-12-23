@@ -127,7 +127,7 @@ struct robot_controller
 			motorHardware = motor_hardware(std::move(deviceHandle));
 
 			device_response response;
-			if (!motorHardware.disable_motor_command_passthrough(response))
+			if (!motorHardware.disable_direct_motor_commands(response))
 			{
 				// I think this is incorrect as technically speaking we don't know
 				// if the command actually when through
