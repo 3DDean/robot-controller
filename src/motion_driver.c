@@ -109,7 +109,7 @@ motor_heartbeat_config_packed_t motion_driver_get_motor_heartbeat_config(motion_
 	};
 }
 
-motor_driver_t* motion_driver_get_motor(motion_driver_t *driver, uint8_t identifier)
+motor_driver_t *motion_driver_get_motor(motion_driver_t *driver, uint8_t identifier)
 {
 	return driver->get_motor(driver, identifier);
 }
@@ -268,18 +268,18 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	return command_ok;
 }
 
-// There could be issues with 
+// There could be issues with
 void motor_passthrough_command_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
-	command_callback_data_t* callbackData = (command_callback_data_t*)(userPtr);
-	
+	command_callback_data_t *callbackData = (command_callback_data_t *)(userPtr);
+
 	run_callback(callbackData);
 }
 
-int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_finished_callback callback, void* userPtr)
+int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
-	uint8_t* motorID = READ_BUFFER(args, uint8_t);
-	motor_driver_t* motor = motion_driver_get_motor(driver, *motorID);
+	uint8_t *motorID = READ_BUFFER(args, uint8_t);
+	motor_driver_t *motor = motion_driver_get_motor(driver, *motorID);
 
 	command_callback_data_t *callbackData = NULL;
 	int result = allocate_command_callback(&callbackData, callback, userPtr);
@@ -288,12 +288,12 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 
 	command_result_buffer_t *resultBuffer = callbackData->results;
 
-	if(motor)
+	if (motor)
 	{
-		uint8_t* commandStart = args->itt;
-		motor_command_packet_t* commandPacket = READ_BUFFER(args, motor_command_packet_t);
+		uint8_t *commandStart = args->itt;
+		motor_command_packet_t *commandPacket = READ_BUFFER(args, motor_command_packet_t);
 
-		if(commandPacket->syncword != MOTOR_PACKET_SYNCWORD)
+		if (commandPacket->syncword != MOTOR_PACKET_SYNCWORD)
 		{
 			resultBuffer->state = command_failed_passthrough_missing_syncword;
 			goto callback;
@@ -301,23 +301,22 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 
 		uint32_t packetSize = (args->end - commandStart);
 		uint32_t temp = commandPacket->size + 4;
-		if(temp != packetSize)
+		if (temp != packetSize)
 		{
 			resultBuffer->state = command_failed_passthrough_size_incorrect;
 			goto callback;
 		}
-	
+
 		queue_motor_command(motor, commandStart, 0, motor_passthrough_command_callback, callbackData, 0);
 		return command_ok;
 	}
 	else
 	{
 		resultBuffer->state = command_failed_invalid_identifier;
-
 	}
 	uint8_t state = resultBuffer->state;
 
-	callback:
+callback:
 	run_callback(callbackData);
 	return state;
 }

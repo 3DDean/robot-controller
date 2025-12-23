@@ -17,12 +17,12 @@ typedef void (*command_finished_callback)(command_result_buffer_t *buffer, uint3
 
 /**
  * @brief Copy arguments to result buffer and set argsize
- * 
+ *
  * @param buffer Destination buffer
  * @param data Data to be copied
  * @param size Amount to copy
  */
-void command_result_copy_args(command_result_buffer_t* buffer, void* data, uint32_t size);
+void command_result_copy_args(command_result_buffer_t *buffer, void *data, uint32_t size);
 
 struct command_callback_data
 {
@@ -35,7 +35,7 @@ struct command_callback_data
 typedef struct command_callback_data command_callback_data_t;
 /**
  * @brief Initialize everything required for command callbacks
- * 
+ *
  */
 void init_command_callback_slots();
 
