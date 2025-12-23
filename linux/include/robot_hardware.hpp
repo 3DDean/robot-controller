@@ -578,13 +578,13 @@ struct motor_hardware
 
 	bool clear_motion_driver_error(device_response &response);
 
-	bool enable_motor_command_passthrough(device_response &response);
+	bool enable_direct_motor_commands(device_response &response);
 
-	bool disable_motor_command_passthrough(device_response &response);
+	bool disable_direct_motor_commands(device_response &response);
 
 	bool is_good();
 
-	bool set_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
+	bool set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
 
   private:
 	bool process_libusb_result(libusb_error result);

@@ -94,14 +94,14 @@ bool motor_hardware::clear_motion_driver_error(device_response &response)
 		CLEAR_MOTION_DRIVER_ERROR);
 }
 
-bool motor_hardware::enable_motor_command_passthrough(device_response &response)
+bool motor_hardware::enable_direct_motor_commands(device_response &response)
 {
 	return execute_command(
 		response,
 		ENABLE_MOTOR_COMMAND_PASSTHROUGH);
 }
 
-bool motor_hardware::disable_motor_command_passthrough(device_response &response)
+bool motor_hardware::disable_direct_motor_commands(device_response &response)
 {
 	return execute_command(
 		response,
@@ -113,7 +113,7 @@ bool motor_hardware::is_good()
 	return deviceHandle.is_good();
 }
 
-bool motor_hardware::set_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
+bool motor_hardware::set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
 {
 	uint8_t lightState = (uint8_t)enableLowerLight | (enableUpperLight << 1);
 	return send_motor_passthrough_command(

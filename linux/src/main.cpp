@@ -119,7 +119,7 @@ struct robot_controller
 	//
 	// TODO clean up error handlings
 	// Results of this should be
-	bool initialize_motor(usb_device_list &deviceList)
+	bool initialize_motion(usb_device_list &deviceList)
 	{
 		usb_device_handle deviceHandle = open_device(deviceList);
 		if (deviceHandle.is_good())
@@ -264,7 +264,7 @@ struct robot_controller
 		return false;
 	}
 
-	bool set_velocity(float linear, float rotational)
+	bool set_motion_velocity(float linear, float rotational)
 	{
 		device_response response;
 
@@ -288,13 +288,13 @@ struct robot_controller
 		return false;
 	}
 
-	bool enable_motor_command_passthrough()
+	bool enable_direct_motor_commands()
 	{
 		device_response response;
 
 		LOG_DATA("Enabling motor passthrough\n")
 
-		if (!motorHardware.enable_motor_command_passthrough(response))
+		if (!motorHardware.enable_direct_motor_commands(response))
 		{
 			LOG_DATA("Failed to enable motor passthrough due to a communication error\n");
 			if (!motorHardware.is_good())
@@ -313,13 +313,13 @@ struct robot_controller
 		return false;
 	}
 
-	bool disable_motor_command_passthrough()
+	bool disable_direct_motor_commands()
 	{
 		device_response response;
 
 		LOG_DATA("Disable motor passthrough\n")
 
-		if (!motorHardware.disable_motor_command_passthrough(response))
+		if (!motorHardware.disable_direct_motor_commands(response))
 		{
 			LOG_DATA("Failed to disable motor passthrough due to a communication error\n");
 			if (!motorHardware.is_good())
@@ -338,13 +338,13 @@ struct robot_controller
 		return false;
 	}
 
-	bool set_light_state(uint8_t motor, bool enableLowerLight, bool enableUpperLight)
+	bool set_motor_light_state(uint8_t motor, bool enableLowerLight, bool enableUpperLight)
 	{
 		device_response response;
 
 		LOG_DATA("Setting light state\n")
 
-		if (!motorHardware.set_light_state(response, motor, enableLowerLight, enableUpperLight))
+		if (!motorHardware.set_motor_light_state(response, motor, enableLowerLight, enableUpperLight))
 		{
 			if (!motorHardware.is_good())
 				return false;
@@ -369,7 +369,7 @@ struct robot_controller
 void test_robot_linear_motion(robot_controller &robot, float linearTarget, int increments, float rotationAmount, int64_t timePerIncrement)
 {
 	LOG_DATA("Starting linear test\n");
-	if (!robot.set_velocity(0, 0))
+	if (!robot.set_motion_velocity(0, 0))
 	{
 		LOG_DATA("Failed to clear velocity\n");
 		return;
@@ -382,7 +382,7 @@ void test_robot_linear_motion(robot_controller &robot, float linearTarget, int i
 
 	for (std::size_t i = 0; i < increments; i++)
 	{
-		if (!robot.set_velocity(increment * i, rotationAmount))
+		if (!robot.set_motion_velocity(increment * i, rotationAmount))
 		{
 			std::this_thread::sleep_for(std::chrono::milliseconds(250));
 			LOG_DATA("Linear test failed\n");
@@ -393,7 +393,7 @@ void test_robot_linear_motion(robot_controller &robot, float linearTarget, int i
 
 	for (std::size_t i = 0; i < increments; i++)
 	{
-		if (!robot.set_velocity(linearTarget - increment * i, rotationAmount))
+		if (!robot.set_motion_velocity(linearTarget - increment * i, rotationAmount))
 		{
 			std::this_thread::sleep_for(std::chrono::milliseconds(250));
 			LOG_DATA("Linear test failed\n");
@@ -412,7 +412,7 @@ void test_robot_linear_motion(robot_controller &robot, float linearTarget, int i
 
 void test_robot_passthrough(robot_controller &robot)
 {
-	robot.enable_motor_command_passthrough();
+	robot.enable_direct_motor_commands();
 
 	for (size_t i = 0; i < 10; i++)
 	{
@@ -420,12 +420,12 @@ void test_robot_passthrough(robot_controller &robot)
 		if(motor)
 			motor = 1;
 
-		robot.set_light_state(motor, i & 1, i & 1 << 1);
+		robot.set_motor_light_state(motor, i & 1, i & 1 << 1);
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(250));
 	}
 
-	robot.disable_motor_command_passthrough();
+	robot.disable_direct_motor_commands();
 }
 
 int main(void)
@@ -448,7 +448,7 @@ int main(void)
 			{
 				usb_device_list deviceList = usbContext.get_device_list();
 
-				motorInitialized = robot.initialize_motor(deviceList);
+				motorInitialized = robot.initialize_motion(deviceList);
 
 				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 			} while (!motorInitialized);
