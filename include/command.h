@@ -40,7 +40,7 @@ typedef struct command_callback_data command_callback_data_t;
 void init_command_callback_slots();
 
 /**
- * @brief Allocate data for helping with a command callback
+ * @brief Allocate data for helping with a command callback, also reserves a result buffer
  *
  * @param callbackSlot Returns the callback slot to be reserved
  * @param callback Callback function, must not be null
@@ -49,17 +49,36 @@ void init_command_callback_slots();
  */
 int allocate_command_callback(command_callback_data_t **callbackSlot, command_finished_callback callback, void *userPtr);
 
-void set_command_callback_userargs(command_callback_data_t *callbackSlot, void* userArgs);
+/**
+ * @brief Set the command callback userargs object
+ *
+ * @param callbackSlot Destination
+ * @param userArgs Contents
+ */
+void set_command_callback_userargs(command_callback_data_t *callbackSlot, void *userArgs);
+
 /**
  * @brief Release a callback data slot and deref it's buffer
  *
  * @param callbackSlot Slot to release
- * @return int
  */
 void release_command_callback(command_callback_data_t *callbackSlot);
 
+/**
+ * @brief Run then release callback slot
+ *
+ * @param callbackSlot Target callback
+ */
 void run_callback(command_callback_data_t *callbackSlot);
 
+/**
+ * @brief Runs a callback with spectic args, internally it copies data to callback's result buffer
+ *
+ * @param callbackSlot Target
+ * @param state Command result
+ * @param args Argument data
+ * @param argsSize Amount to copy
+ */
 void run_callback_with_args(command_callback_data_t *callbackSlot, uint8_t state, void *args, uint32_t argsSize);
 
 #endif
