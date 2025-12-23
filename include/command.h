@@ -15,6 +15,15 @@ typedef struct command_result_buffer command_result_buffer_t;
 
 typedef void (*command_finished_callback)(command_result_buffer_t *buffer, uint32_t size, void *usrPtr);
 
+/**
+ * @brief Copy arguments to result buffer and set argsize
+ * 
+ * @param buffer Destination buffer
+ * @param data Data to be copied
+ * @param size Amount to copy
+ */
+void command_result_copy_args(command_result_buffer_t* buffer, void* data, uint32_t size);
+
 struct command_callback_data
 {
 	uint32_t resultSize;

@@ -92,3 +92,9 @@ void run_callback_with_args(command_callback_data_t *callbackSlot, uint8_t state
 	}
 	run_callback(callbackSlot);
 }
+
+void command_result_copy_args(command_result_buffer_t* buffer, void* data, uint32_t size)
+{
+	assert(size < BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
+	memcpy(buffer->args, data, size);
+}
