@@ -6,10 +6,25 @@
 #include <iostream>
 #include <sstream>
 #include "checksum.h"
+#include <packed_utils.hpp>
 
 #pragma pack(1)
-template <typename... T>
-struct motor_hardware_command;
+
+template <typename... ArgsT>
+struct motor_hardware_command
+{
+	motor_hardware_command(uint32_t commandID, ArgsT... args)
+		: commandID(commandID),
+		  args(args...)
+	{
+		// Make sure we don't have issues with structure padding
+		static_assert(get_packed_size<ArgsT...>() == sizeof(packed_tuple<ArgsT...>));
+	}
+
+	uint32_t commandID;
+	uint32_t timestamp;
+	packed_tuple<ArgsT...> args;
+};
 
 template <>
 struct motor_hardware_command<>
@@ -23,44 +38,48 @@ struct motor_hardware_command<>
 	uint32_t timestamp;
 };
 
-template <typename T>
-struct motor_hardware_command<T>
+template <typename...ArgsT>
+motor_hardware_command(uint32_t, ArgsT...) -> motor_hardware_command<ArgsT...>;
+
+template<typename... ArgsT>
+struct motor_command_passthrough
 {
-	motor_hardware_command(uint32_t commandID, T data)
-		: commandID(commandID),
-		  data(data)
+	motor_command_passthrough(uint8_t command, ArgsT... argsParam):
+		syncword('/'),
+		argSize(sizeof(args) + 1),
+		command(command),
+		args(argsParam...)
 	{
+		// Make sure we don't have issues with structure padding
+		static_assert(get_packed_size<ArgsT...>() == sizeof(packed_tuple<ArgsT...>));
+
+		checksum = compute_crc_checksum(&syncword, sizeof(args) + 3);
 	}
 
-	uint32_t commandID;
-	uint32_t timestamp;
-	T data;
+	uint8_t syncword;
+	uint8_t argSize;
+	uint8_t command;
+	packed_tuple<ArgsT...> args;
+
+	uint16_t checksum;
 };
 
-template <typename T>
-motor_hardware_command(uint32_t, T) -> motor_hardware_command<T>;
-
-template<typename... T>
-struct motor_command_passthrough;
-
-template<typename T>
-struct motor_command_passthrough<T>
+template<>
+struct motor_command_passthrough<>
 {
-	motor_command_passthrough(uint8_t motor, uint8_t command, T arg):
-		motor(motor),
+	motor_command_passthrough(uint8_t command):
 		syncword('/'),
-		argSize(sizeof(arg) + 1),
-		command(command),
-		args(arg)
+		argSize(1),
+		command(command)
 	{
-		checksum = compute_crc_checksum(&syncword, sizeof(arg) + 3);
+		checksum = compute_crc_checksum(&syncword, 3);
 	}
 
 	uint8_t motor;
 	uint8_t syncword;
 	uint8_t argSize;
 	uint8_t command;
-	T args;
+
 	uint16_t checksum;
 };
 
@@ -570,11 +589,10 @@ struct motor_hardware
   private:
 	bool process_libusb_result(libusb_error result);
 
-	template<typename... ArgsT>
+	template <typename... ArgsT>
 	bool send_motor_passthrough_command(device_response &response, uint8_t motor, uint8_t nativeCommand, ArgsT... args)
 	{
-		return execute_command(response, MOTOR_PASSTHROUGH_COMMAND, 
-			motor_command_passthrough<ArgsT...>(motor, nativeCommand, args...));
+		return execute_command(response, MOTOR_PASSTHROUGH_COMMAND, motor, motor_command_passthrough<ArgsT...>(nativeCommand, args...));
 	}
 
 	/**
@@ -599,7 +617,7 @@ struct motor_hardware
 			return false;
 		}
 
-		if(response.command != commandID)
+		if (response.command != commandID)
 		{
 			LOG_DATA("Command response mismatch. Sent %i, Received%i\n", commandID, response.command);
 			return false;
