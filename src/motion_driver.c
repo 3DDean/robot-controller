@@ -140,8 +140,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 
 	resultBuffer->command = identifier;
 	resultBuffer->state = command_failed_unknown_command;
-
-	uint32_t responseSize = sizeof(command_result_buffer_t);
+	resultBuffer->argSize = 0;
 
 	switch (identifier)
 	{
@@ -153,8 +152,8 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 	case GET_VELOCITY_TARGET_MOTION_DRIVER: {
 		velocity_target_t target = motion_driver_get_velocity(driver);
+		command_result_copy_args(resultBuffer, &target, sizeof(target));
 
-		responseSize += sizeof(velocity_target_t);
 		resultBuffer->state = command_ok;
 		break;
 	}
@@ -163,8 +162,8 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		return motion_driver_set_velocity(driver, *paremeters, callbackData);
 	}
 	case GET_ORIENTATION_TARGET_MOTION_DRIVER: {
-		*(orientation_target_t *)resultBuffer->args = motion_driver_get_orientation(driver);
-		responseSize += sizeof(orientation_target_t);
+		orientation_target_t target = motion_driver_get_orientation(driver);
+		command_result_copy_args(resultBuffer, &target, sizeof(target));
 
 		resultBuffer->state = command_ok;
 		break;
@@ -180,9 +179,13 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		motion_driver_parameter_t *parameter = READ_BUFFER(args, motion_driver_parameter_t);
 		buffer_t parameterData = motion_driver_get_parameter(driver, *parameter);
 
-		resultBuffer->state = (parameterData.data) ? command_ok : command_failed_motion_driver_parameter_not_found;
-
-		memcpy(resultBuffer->args, parameterData.data, parameterData.size);
+		if (parameterData.data)
+		{
+			command_result_copy_args(resultBuffer, parameterData.data, parameterData.size);
+			resultBuffer->state = command_ok;
+		}
+		else
+			resultBuffer->state = command_failed_motion_driver_parameter_not_found;
 
 		break;
 	}
@@ -197,8 +200,12 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 
 	case GET_MOTION_DRIVER_ERROR: {
 		resultBuffer->state = command_failed_no_error_to_get;
-		resultBuffer->argSize = motion_driver_get_error(driver, (command_result_buffer_t *)resultBuffer->args, BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
-		responseSize += resultBuffer->argSize;
+		// This is intentional motion driver's get error function copies error to buffer
+		resultBuffer->argSize =
+			motion_driver_get_error(driver,
+									(command_result_buffer_t *)resultBuffer->args,
+									BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
+
 		if (resultBuffer->argSize)
 		{
 			resultBuffer->state = command_ok;
@@ -216,11 +223,13 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		break;
 	}
 
-	case GET_MOTION_DRIVER_STATE:
-		resultBuffer->args[0] = motion_driver_get_state(driver);
-		// Shouldn't this to the response size?
+	case GET_MOTION_DRIVER_STATE: {
+		motion_driver_state_enum_t driverState = motion_driver_get_state(driver);
+		command_result_copy_args(resultBuffer, &driverState, sizeof(driverState));
+
 		resultBuffer->state = command_ok;
 		break;
+	}
 
 	case SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG: {
 		command_timeout_config_t *commandTimeout = READ_BUFFER(args, command_timeout_config_t);
@@ -230,8 +239,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 
 	case GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG: {
 		command_timeout_config_t *timeoutConfig = motion_driver_get_command_timeout_config(driver);
-		responseSize += sizeof(command_timeout_config_t);
-		memcpy(resultBuffer->args, timeoutConfig, sizeof(command_timeout_config_t));
+		command_result_copy_args(resultBuffer, timeoutConfig, sizeof(command_timeout_config_t));
 
 		resultBuffer->state = command_ok;
 		break;
@@ -244,9 +252,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 	case GET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG: {
 		motor_heartbeat_config_packed_t timeoutConfig = motion_driver_get_motor_heartbeat_config(driver);
-
-		responseSize += sizeof(motor_heartbeat_config_packed_t);
-		memcpy(resultBuffer->args, &timeoutConfig, sizeof(command_timeout_config_t));
+		command_result_copy_args(resultBuffer, &timeoutConfig, sizeof(command_timeout_config_t));
 
 		resultBuffer->state = command_ok;
 		break;
@@ -256,7 +262,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		break;
 	}
 
-	callbackData->resultSize = responseSize;
+	callbackData->resultSize = sizeof(command_result_buffer_t) + resultBuffer->argSize;
 	run_callback(callbackData);
 
 	return command_ok;
