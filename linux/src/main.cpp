@@ -127,6 +127,21 @@ struct robot_controller
 			motorHardware = motor_hardware(std::move(deviceHandle));
 
 			device_response response;
+			if (!motorHardware.disable_motor_command_passthrough(response))
+			{
+				// I think this is incorrect as technically speaking we don't know 
+				// if the command actually when through
+				if (!motorHardware.is_good())
+				{
+					LOG_DATA("Failed to disable motor passthrough %i\n", response.state);
+					return false;
+				}
+			}
+			else if (response.state != command_ok)
+			{
+				LOG_DATA("Failed to disable motor passthrough %i\n", response.state);
+				return false;
+			}
 
 			int commandAttempts = 0;
 			const int maxGetStatusAttempts = 10;
