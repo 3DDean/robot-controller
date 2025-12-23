@@ -314,7 +314,7 @@ void motor_response_finished(motor_driver_t *const driver, uint8_t state, void *
 {
 	// TODO add check for argument size, that would require a response state lookup and then a command response size
 
-	assert(size < BUFFER_MAX_SIZE - MOTOR_COMMAND_HEADER_SIZE);
+	assert(size < BUFFER_MAX_SIZE - MOTOR_RESPONSE_HEADER_SIZE);
 
 	uint8_t nativeCommand = driver->activeCommand.buffer->commandId;
 
@@ -329,7 +329,7 @@ void motor_response_finished(motor_driver_t *const driver, uint8_t state, void *
 		memcpy(response->args, args, size);
 	}
 
-	driver->activeCommand.callback(response, size + MOTOR_COMMAND_HEADER_SIZE, driver->activeCommand.userPtr, driver->activeCommand.userData);
+	driver->activeCommand.callback(response, size + MOTOR_RESPONSE_HEADER_SIZE, driver->activeCommand.userPtr, driver->activeCommand.userData);
 }
 
 void read_buffer(motor_driver_t *const motor)

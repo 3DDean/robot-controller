@@ -11,7 +11,7 @@
 #include "command.h"
 #include "motor_packet.h"
 
-#define MOTOR_COMMAND_HEADER_SIZE 3
+#define MOTOR_RESPONSE_HEADER_SIZE 3
 
 typedef struct motor_driver motor_driver_t;
 
