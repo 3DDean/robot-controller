@@ -532,118 +532,43 @@ struct device_response
  */
 struct motor_hardware
 {
-	motor_hardware()
-	{
-	}
+	motor_hardware();
 
-	motor_hardware(usb_device_handle &&handle)
-		: deviceHandle(std::move(handle))
-	{
-		// if()
-		deviceHandle.reset();
-		// deviceHandle.set_auto_detach_kernel_driver(1);
-
-		// Calling device configuration breaks things
-		//  deviceHandle.set_configuration(0);
-		deviceHandle.claim_interface(0);
-	}
+	motor_hardware(usb_device_handle &&handle);
 
 	//TODO add imu sensor readings
 	//TODO Add commands setting motion_control_command_timeout_congfig 
 
-	bool arm_motion(device_response &response)
-	{
-		return execute_command(response, ARM_MOTION_DRIVER);
-	}
+	bool arm_motion(device_response &response);
 
-	bool disarm_motion(device_response &response)
-	{
-		return execute_command(response, DISARM_MOTION_DRIVER);
-	}
+	bool disarm_motion(device_response &response);
 
-	bool set_motion_velocity(device_response &response, float linear, float rotational)
-	{
-		return execute_command(response, SET_VELOCITY_TARGET_MOTION_DRIVER, velocity_target_t{{linear, 0, 0}, {0, 0, rotational}});
-	}
+	bool set_motion_velocity(device_response &response, float linear, float rotational);
 
-	bool set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
-	{
-		return execute_command(response, SET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG, motor_heartbeat_config_packed{
-																			 .retries = retries,
-																			 .periodMS = periodMS,
-																			 .timeoutMS = timeoutMS,
-																		 });
-	}
+	bool set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS);
 
 	// This one probably shouldn't
-	bool set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS)
-	{
-		return execute_command(response, SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG, motor_timeout_config{
-																		   .behavior = behavior,
-																		   .periodMS = periodMS,
-																	   });
-	}
+	bool set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS);
 
 	// TODO implement force option in pico firmware
-	bool initialize_motion_driver(device_response &response, bool force)
-	{
-		return execute_command(response, REINITIALIZE_MOTOR_MOTION_DRIVER, force);
-	}
+	bool initialize_motion_driver(device_response &response, bool force);
 
-	bool get_motion_driver_state(device_response &response)
-	{
-		return execute_command(response, GET_MOTION_DRIVER_STATE);
-	}
+	bool get_motion_driver_state(device_response &response);
 
-	bool get_motion_driver_error(device_response &response)
-	{
-		return execute_command(response, GET_MOTION_DRIVER_ERROR);
-	}
+	bool get_motion_driver_error(device_response &response);
 
-	bool clear_motion_driver_error(device_response &response)
-	{
-		return execute_command(response, CLEAR_MOTION_DRIVER_ERROR);
-	}
+	bool clear_motion_driver_error(device_response &response);
 
-	bool enable_motor_command_passthrough(device_response &response)
-	{
-		return execute_command(response, ENABLE_MOTOR_COMMAND_PASSTHROUGH);
-	}
+	bool enable_motor_command_passthrough(device_response &response);
 
-	bool disable_motor_command_passthrough(device_response &response)
-	{
-		return execute_command(response, DISABLE_MOTOR_COMMAND_PASSTHROUGH);
-	}
+	bool disable_motor_command_passthrough(device_response &response);
 
-	bool is_good()
-	{
-		return deviceHandle.is_good();
-	}
+	bool is_good();
 
-	bool set_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
-	{
-		uint8_t lightState = (uint8_t)enableLowerLight | (enableUpperLight << 1);
-		return send_motor_passthrough_command(response, motor, 98, lightState);
-	}
+	bool set_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
 
   private:
-	bool process_libusb_result(libusb_error result)
-	{
-		switch (result)
-		{
-		case LIBUSB_SUCCESS:
-			return true;
-		case LIBUSB_ERROR_TIMEOUT:
-		case LIBUSB_ERROR_BUSY:
-		case LIBUSB_ERROR_INTERRUPTED:
-			break;
-		default:
-			deviceHandle = usb_device_handle();
-			break;
-		}
-		LOG_DATA("Command failed with %i", result);
-		return false;
-	}
+	bool process_libusb_result(libusb_error result);
 
 	template<typename... ArgsT>
 	bool send_motor_passthrough_command(device_response &response, uint8_t motor, uint8_t nativeCommand, ArgsT... args)
@@ -695,18 +620,9 @@ struct motor_hardware
 		return true;
 	}
 
-	bool read_result(uint8_t *data, size_t size, unsigned int timeout)
-	{
-		int transferredBytes = 0;
-		libusb_error result = bulk_transfer(0x81, data, size, timeout, transferredBytes);
+	bool read_result(uint8_t *data, size_t size, unsigned int timeout);
 
-		return process_libusb_result(result);
-	}
-
-	libusb_error bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes)
-	{
-		return deviceHandle.bulk_transfer(endpoint, data, size, &transferredBytes, timeout);
-	}
+	libusb_error bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes);
 
 	// TODO implement other commands
 
