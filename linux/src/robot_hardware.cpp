@@ -137,7 +137,7 @@ bool motor_hardware::motor_hardware::process_libusb_result(libusb_error result)
 		deviceHandle = usb_device_handle();
 		break;
 	}
-	LOG_DATA("Command failed with %i", result);
+	LOG_DATA("Command failed with %i\n", result);
 	return false;
 }
 
