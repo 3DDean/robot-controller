@@ -555,6 +555,7 @@ struct motor_hardware
 
 	motor_hardware(usb_device_handle &&handle);
 
+	bool is_good();
 	//TODO add imu sensor readings
 	//TODO Add commands setting motion_control_command_timeout_congfig 
 
@@ -581,8 +582,6 @@ struct motor_hardware
 	bool enable_direct_motor_commands(device_response &response);
 
 	bool disable_direct_motor_commands(device_response &response);
-
-	bool is_good();
 
 	bool set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
 

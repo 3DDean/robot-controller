@@ -16,6 +16,10 @@ motor_hardware::motor_hardware(usb_device_handle &&handle)
 	deviceHandle.claim_interface(0);
 }
 
+bool motor_hardware::is_good()
+{
+	return deviceHandle.is_good();
+}
 // TODO add imu sensor readings
 // TODO Add commands setting motion_control_command_timeout_congfig
 
@@ -106,11 +110,6 @@ bool motor_hardware::disable_direct_motor_commands(device_response &response)
 	return execute_command(
 		response,
 		DISABLE_MOTOR_COMMAND_PASSTHROUGH);
-}
-
-bool motor_hardware::is_good()
-{
-	return deviceHandle.is_good();
 }
 
 bool motor_hardware::set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
