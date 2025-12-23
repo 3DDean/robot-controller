@@ -268,6 +268,14 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	return command_ok;
 }
 
+struct motor_passthrough_command_args
+{
+	uint8_t motorID;
+	uint8_t args[];
+};
+
+typedef struct motor_passthrough_command_args motor_passthrough_command_args_t;
+
 // There could be issues with
 void motor_passthrough_command_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
@@ -279,15 +287,26 @@ void motor_passthrough_command_callback(command_result_buffer_t *response, uint3
 
 int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
-	uint8_t *motorID = READ_BUFFER(args, uint8_t);
-	motor_driver_t *motor = motion_driver_get_motor(driver, *motorID);
-
 	command_callback_data_t *callbackData = NULL;
 	int result = allocate_command_callback(&callbackData, callback, userPtr);
 	if (result != command_ok)
 		return result;
 
 	command_result_buffer_t *resultBuffer = callbackData->results;
+
+	uint8_t *motorID = READ_BUFFER(args, uint8_t);
+	if(!motorID)
+	{
+		resultBuffer->state = command_failed_argument_missing;
+		resultBuffer->argSize = 0;
+
+		goto callback;
+	}
+
+	((motor_passthrough_command_args_t*)resultBuffer->args)->motorID = *motorID;
+	resultBuffer->argSize = 1;
+
+	motor_driver_t *motor = motion_driver_get_motor(driver, *motorID);
 
 	if (motor)
 	{
