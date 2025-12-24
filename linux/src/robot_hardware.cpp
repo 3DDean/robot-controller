@@ -23,21 +23,21 @@ bool motor_hardware::is_good()
 // TODO add imu sensor readings
 // TODO Add commands setting motion_control_command_timeout_congfig
 
-bool motor_hardware::arm_motion(device_response &response)
+motor_hardware::command_result motor_hardware::arm_motion(device_response &response)
 {
 	return execute_command(
 		response,
 		ARM_MOTION_DRIVER);
 }
 
-bool motor_hardware::disarm_motion(device_response &response)
+motor_hardware::command_result motor_hardware::disarm_motion(device_response &response)
 {
 	return execute_command(
 		response,
 		DISARM_MOTION_DRIVER);
 }
 
-bool motor_hardware::set_motion_velocity(device_response &response, float linear, float rotational)
+motor_hardware::command_result motor_hardware::set_motion_velocity(device_response &response, float linear, float rotational)
 {
 	return execute_command(
 		response,
@@ -45,7 +45,7 @@ bool motor_hardware::set_motion_velocity(device_response &response, float linear
 		velocity_target_t{{linear, 0, 0}, {0, 0, rotational}});
 }
 
-bool motor_hardware::set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
+motor_hardware::command_result motor_hardware::set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS)
 {
 	return execute_command(
 		response,
@@ -58,7 +58,7 @@ bool motor_hardware::set_motor_heartbeat_config(device_response &response, uint8
 }
 
 // This one probably shouldn't
-bool motor_hardware::set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS)
+motor_hardware::command_result motor_hardware::set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS)
 {
 	return execute_command(
 		response,
@@ -70,49 +70,49 @@ bool motor_hardware::set_motor_timeout_config(device_response &response, motor_t
 }
 
 // TODO implement force option in pico firmware
-bool motor_hardware::initialize_motion_driver(device_response &response, bool force)
+motor_hardware::command_result motor_hardware::initialize_motion_driver(device_response &response, bool force)
 {
 	return execute_command(
 		response,
 		REINITIALIZE_MOTOR_MOTION_DRIVER, force);
 }
 
-bool motor_hardware::get_motion_driver_state(device_response &response)
+motor_hardware::command_result motor_hardware::get_motion_driver_state(device_response &response)
 {
 	return execute_command(
 		response,
 		GET_MOTION_DRIVER_STATE);
 }
 
-bool motor_hardware::get_motion_driver_error(device_response &response)
+motor_hardware::command_result motor_hardware::get_motion_driver_error(device_response &response)
 {
 	return execute_command(
 		response,
 		GET_MOTION_DRIVER_ERROR);
 }
 
-bool motor_hardware::clear_motion_driver_error(device_response &response)
+motor_hardware::command_result motor_hardware::clear_motion_driver_error(device_response &response)
 {
 	return execute_command(
 		response,
 		CLEAR_MOTION_DRIVER_ERROR);
 }
 
-bool motor_hardware::enable_direct_motor_commands(device_response &response)
+motor_hardware::command_result motor_hardware::enable_direct_motor_commands(device_response &response)
 {
 	return execute_command(
 		response,
 		ENABLE_MOTOR_COMMAND_PASSTHROUGH);
 }
 
-bool motor_hardware::disable_direct_motor_commands(device_response &response)
+motor_hardware::command_result motor_hardware::disable_direct_motor_commands(device_response &response)
 {
 	return execute_command(
 		response,
 		DISABLE_MOTOR_COMMAND_PASSTHROUGH);
 }
 
-bool motor_hardware::set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
+motor_hardware::command_result motor_hardware::set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
 {
 	uint8_t lightState = (uint8_t)enableLowerLight | (enableUpperLight << 1);
 	return send_motor_passthrough_command(
@@ -122,42 +122,41 @@ bool motor_hardware::set_motor_light_state(device_response &response, uint8_t mo
 		lightState);
 }
 
-bool motor_hardware::motor_hardware::process_libusb_result(libusb_error result)
+motor_hardware::command_result motor_hardware::motor_hardware::process_libusb_result(libusb_error result)
 {
 	switch (result)
 	{
 	case LIBUSB_SUCCESS:
-		return true;
+		return command_result::good;
 	case LIBUSB_ERROR_TIMEOUT:
 	case LIBUSB_ERROR_BUSY:
 	case LIBUSB_ERROR_INTERRUPTED:
 		LOG_DATA("Communication error: %s\n\t%s\n", libusb_error_name(result), libusb_strerror(result));
-		break;
+		return command_result::communication_error;
 	default:
 		deviceHandle = usb_device_handle();
 		LOG_DATA("Fatal communication error: %s\n\t%s\n", libusb_error_name(result), libusb_strerror(result));
-		break;
+		return command_result::fatal_communication_error;
 	}
-	return false;
 }
 
 #define RESPONSE_HEADER_SIZE 3
 
-bool motor_hardware::read_result(device_response &response, unsigned int timeout)
+motor_hardware::command_result motor_hardware::read_result(device_response &response, unsigned int timeout)
 {
 	int transferredBytes = 0;
 	libusb_error result = bulk_transfer(0x81, &response.command, sizeof(response), timeout, transferredBytes);
 
-	if(!process_libusb_result(result))
+	if(command_result commsResult = process_libusb_result(result); commsResult != command_result::good)
 	{
 		LOG_DATA("Communication error on response read\n");
-		return false;
+		return commsResult;
 	}
 
 	if(transferredBytes < RESPONSE_HEADER_SIZE)
 	{
 		LOG_DATA("Response header incomplete, Received %i\n", transferredBytes);
-		return false;
+		return command_result::communication_error;
 	}
 	else if(uint32_t responseSize = response.argSize + RESPONSE_HEADER_SIZE; responseSize != transferredBytes)
 	{
@@ -169,10 +168,11 @@ bool motor_hardware::read_result(device_response &response, unsigned int timeout
 		{
 			LOG_DATA("Response has more bytes than expected. Reported Size %i, Bytes Transferred %i\n", responseSize, transferredBytes);
 		}
-		return false;
+		return command_result::communication_error;
+
 	}
 
-	return true;
+	return command_result::good;
 }
 
 libusb_error motor_hardware::bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes)

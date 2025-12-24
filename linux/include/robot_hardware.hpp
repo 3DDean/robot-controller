@@ -543,6 +543,16 @@ struct device_response
 	uint8_t args[64 - 3];
 };
 
+struct direct_motor_command_response
+{
+	uint8_t motor;
+
+	uint8_t command;
+	uint8_t state;
+	uint8_t ArgSize;
+	uint8_t args[];
+};
+
 #define LOG_DATA(...) printf(__VA_ARGS__);
 
 /**
@@ -551,6 +561,16 @@ struct device_response
  */
 struct motor_hardware
 {
+	enum class command_result
+	{
+		good,
+		communication_error,
+		fatal_communication_error,
+		state_error,
+		// Only used for an error with a direct motor command
+		motor_state_error,
+	};
+
 	motor_hardware();
 
 	motor_hardware(usb_device_handle &&handle);
@@ -559,39 +579,57 @@ struct motor_hardware
 	//TODO add imu sensor readings
 	//TODO Add commands setting motion_control_command_timeout_congfig 
 
-	bool arm_motion(device_response &response);
+	command_result arm_motion(device_response &response);
 
-	bool disarm_motion(device_response &response);
+	command_result disarm_motion(device_response &response);
 
-	bool set_motion_velocity(device_response &response, float linear, float rotational);
+	command_result set_motion_velocity(device_response &response, float linear, float rotational);
 
-	bool set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS);
+
+	command_result set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS);
 
 	// This one probably shouldn't
-	bool set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS);
+	command_result set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS);
 
-	// TODO implement force option in pico firmware
-	bool initialize_motion_driver(device_response &response, bool force);
+	command_result initialize_motion_driver(device_response &response, bool force);
 
-	bool get_motion_driver_state(device_response &response);
+	command_result get_motion_driver_state(device_response &response);
 
-	bool get_motion_driver_error(device_response &response);
+	command_result get_motion_driver_error(device_response &response);
 
-	bool clear_motion_driver_error(device_response &response);
+	command_result clear_motion_driver_error(device_response &response);
 
-	bool enable_direct_motor_commands(device_response &response);
+	command_result enable_direct_motor_commands(device_response &response);
 
-	bool disable_direct_motor_commands(device_response &response);
+	command_result disable_direct_motor_commands(device_response &response);
 
-	bool set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
+	command_result set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
 
   private:
-	bool process_libusb_result(libusb_error result);
+	command_result process_libusb_result(libusb_error result);
 
 	template <typename... ArgsT>
-	bool send_motor_passthrough_command(device_response &response, uint8_t motor, uint8_t nativeCommand, ArgsT... args)
+	command_result send_motor_passthrough_command(device_response &response, uint8_t motor, uint8_t nativeCommand, ArgsT... args)
 	{
-		return execute_command(response, MOTOR_PASSTHROUGH_COMMAND, motor, motor_command_passthrough<ArgsT...>(nativeCommand, args...));
+		command_result result = execute_command(response, MOTOR_PASSTHROUGH_COMMAND, motor, motor_command_passthrough<ArgsT...>(nativeCommand, args...));
+		if (result != command_result::good)
+			return result;
+
+		direct_motor_command_response *directResponse = (direct_motor_command_response *)response.args;
+
+		if (directResponse->motor != motor)
+		{
+			LOG_DATA("Direct motor command motor mismatch. Sent %i, Received%i\n", motor, directResponse->motor);
+			return command_result::communication_error;
+		}
+
+		if (directResponse->state != command_ok)
+		{
+			// LOG_DATA("Direct motor command result error. Sent %s\n", get_motor_result_state_name(directResponse->directState));
+			return command_result::motor_state_error;
+		}
+
+		return command_result::good;
 	}
 
 	/**
@@ -604,48 +642,54 @@ struct motor_hardware
 	 * @return false
 	 */
 	template <typename... T>
-	bool execute_command(device_response &response, uint32_t commandID, T... args)
+	command_result execute_command(device_response &response, uint32_t commandID, T... args)
 	{
-		if (send_command_packet(commandID, args...) == false)
+		if (command_result result = send_command_packet(commandID, args...); result != command_result::good)
 		{
-			return false;
+			return result;
 		}
 
-		if (read_result(response, 200) == false)
+		if (command_result result = read_result(response, 200); result != command_result::good)
 		{
-			return false;
+			return result;
 		}
 
 		if (response.command != commandID)
 		{
 			LOG_DATA("Command response mismatch. Sent %i, Received%i\n", commandID, response.command);
-			return false;
+			return command_result::communication_error;
 		}
-		return true;
+
+		if (response.state != command_ok)
+		{
+			return command_result::state_error;
+		}
+
+		return command_result::good;
 	}
 
 	template <typename... T>
-	bool send_command_packet(uint32_t commandID, T... args)
+	command_result send_command_packet(uint32_t commandID, T... args)
 	{
 		int transferredBytes = 0;
 		motor_hardware_command<T...> command(commandID, args...);
-		libusb_error result = bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), 50, transferredBytes);
+		libusb_error transferResult = bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), 50, transferredBytes);
 
-		if (process_libusb_result(result) == false)
+		if (command_result result = process_libusb_result(transferResult); result != command_result::good)
 		{
 			LOG_DATA("Communications errored on command send\n");
-			return false;
+			return result;
 		}
 
 		if (transferredBytes != sizeof(command))
 		{
 			LOG_DATA("Command transfer incomplete. Transferred %i, CommandSize %i\n", transferredBytes, (uint32_t)sizeof(command));
-			return false;
+			return command_result::communication_error;
 		}
-		return true;
+		return command_result::good;
 	}
 
-	bool read_result(device_response &response, unsigned int timeout);
+	command_result read_result(device_response &response, unsigned int timeout);
 
 	libusb_error bulk_transfer(unsigned char endpoint, uint8_t *data, size_t size, unsigned int timeout, int &transferredBytes);
 

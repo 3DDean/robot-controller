@@ -68,6 +68,58 @@ usb_device_handle open_device(usb_device_list &deviceList)
 	return std::move(usb_device_handle());
 }
 
+#define MOTOR_COUNT 2
+
+void parse_command_error(const char *const str, motor_hardware::command_result result, device_response &response)
+{
+	LOG_DATA(str);
+
+	switch (result)
+	{
+	case motor_hardware::command_result::communication_error:
+		LOG_DATA(" due to a communication error")
+		break;
+	case motor_hardware::command_result::fatal_communication_error:
+		LOG_DATA(" due to a fatal communication error")
+		break;
+	case motor_hardware::command_result::state_error: {
+		if (response.state == command_failed_motion_driver_motor_error)
+		{
+			LOG_DATA(" due an issue with a motor\n")
+			uint8_t *argsDetails = response.args + MOTOR_COUNT;
+			uint8_t *end = response.args + response.argSize;
+			for (size_t i = 0; i < MOTOR_COUNT; i++)
+			{
+				uint8_t motorResult = response.args[i];
+
+				std::cout << "\tMotor " << i << ": " << get_response_state_string(motorResult) << ", ";
+
+				get_motor_result_details(0, response.args[i], argsDetails, end);
+				std::cout << "\n";
+			}
+		}
+		else
+		{
+			LOG_DATA(" %s", get_response_state_string(response.state));
+		}
+		break;
+	}
+
+	// Only used for an error with a direct motor command
+	case motor_hardware::command_result::motor_state_error: {
+		direct_motor_command_response *direct = (direct_motor_command_response *)response.args;
+		// TODO figure out better parsing for this
+		LOG_DATA(" on motor %i, %s", direct->motor, get_motor_result_state_name(direct->state))
+		break;
+	}
+
+	default:
+		break;
+	}
+
+	LOG_DATA("\n");
+}
+
 struct robot_controller
 {
 	robot_controller()
@@ -82,38 +134,33 @@ struct robot_controller
 				Unrecoverable
 
 	*/
-
+	using hardware_command_result = motor_hardware::command_result;
 	bool clear_error()
 	{
 		device_response response;
 		LOG_DATA("clearing motion driver error\n");
-		if (!motorHardware.get_motion_driver_error(response))
+		if (hardware_command_result result = motorHardware.get_motion_driver_error(response); result != hardware_command_result::good)
 		{
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			get_motion_driver_command_response_string(GET_MOTION_DRIVER_ERROR, response.args);
-		}
-		else if (response.state != command_failed_no_error_to_get)
-		{
-			LOG_DATA("Failed to clear motion error %i\n", response.state);
+			if (result == hardware_command_result::state_error)
+				if (response.state == command_failed_no_error_to_get)
+					return true;
 
+			parse_command_error("Failed to get motion error", result, response);
 			return false;
 		}
 
-		if (!motorHardware.clear_motion_driver_error(response))
-		{
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state != command_ok && response.state != command_failed_no_error_to_clear)
-		{
-			LOG_DATA("Failed to clear motion error %i\n", response.state);
+		get_motion_driver_command_response_string(GET_MOTION_DRIVER_ERROR, response.args);
 
+		if (hardware_command_result result = motorHardware.clear_motion_driver_error(response); result != hardware_command_result::good)
+		{
+			if (result == hardware_command_result::state_error)
+				if (response.state == command_failed_no_error_to_clear)
+					return true;
+
+			parse_command_error("Failed to clear motion error", result, response);
 			return false;
 		}
+
 		return true;
 	}
 	//
@@ -127,19 +174,9 @@ struct robot_controller
 			motorHardware = motor_hardware(std::move(deviceHandle));
 
 			device_response response;
-			if (!motorHardware.disable_direct_motor_commands(response))
+			if (hardware_command_result result = motorHardware.disable_direct_motor_commands(response); result != hardware_command_result::good)
 			{
-				// I think this is incorrect as technically speaking we don't know
-				// if the command actually when through
-				if (!motorHardware.is_good())
-				{
-					LOG_DATA("Failed to disable motor passthrough %i\n", response.state);
-					return false;
-				}
-			}
-			else if (response.state != command_ok)
-			{
-				LOG_DATA("Failed to disable motor passthrough %i\n", response.state);
+				parse_command_error("Failed to disable motor passthrough", result, response);
 				return false;
 			}
 
@@ -153,30 +190,26 @@ struct robot_controller
 
 			LOG_DATA("Initializing motor\n");
 
-			if (!motorHardware.initialize_motion_driver(response, false))
+			if (hardware_command_result result = motorHardware.initialize_motion_driver(response, false); result != hardware_command_result::good)
 			{
-				if (!motorHardware.is_good())
-					return false;
-			}
-			else if (response.state != command_ok)
-			{
-				if (response.state == command_failed_motor_already_initialized)
-					return true;
+				if (result == hardware_command_result::state_error)
+					if (response.state == command_failed_motor_already_initialized)
+						return true;
 
-				LOG_DATA("Failed to motor initialization\n");
-
+				parse_command_error("Failed to motor initialization", result, response);
 				return false;
 			}
 
 			do
 			{
 				std::this_thread::sleep_for(std::chrono::milliseconds(100));
-				if (!motorHardware.get_motion_driver_state(response))
+				if (hardware_command_result result = motorHardware.get_motion_driver_state(response); result != hardware_command_result::good)
 				{
-					if (!motorHardware.is_good())
+					parse_command_error("Failed get state", result, response);
+					if (result == hardware_command_result::fatal_communication_error)
 						return false;
 				}
-				else if (response.state == command_ok)
+				else
 				{
 					switch (*(motion_driver_state_enum_t *)response.args)
 					{
@@ -191,14 +224,10 @@ struct robot_controller
 						return false;
 					}
 				}
-				else
-				{
-					LOG_DATA("Failed get state %i\n", response.state);
-				}
 
 				if (commandAttempts++ == maxGetStatusAttempts)
 				{
-					LOG_DATA("Initiation timed out %i\n", response.state);
+					LOG_DATA("Initiation timed out\n");
 					return false;
 				}
 			} while (true);
@@ -215,31 +244,17 @@ struct robot_controller
 	{
 		device_response response;
 		LOG_DATA("Arming motor\n");
-		if (!motorHardware.arm_motion(response))
+		if (hardware_command_result result = motorHardware.arm_motion(response); result != hardware_command_result::good)
 		{
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			return true;
-		}
-		else
-		{
-			if (response.state == command_failed_incorrect_motion_mode)
-			{
-				motorHardware = motor_hardware();
-			}
-			if (response.state == command_failed_motion_driver_motor_error)
-			{
-				get_motion_driver_command_response_string(ARM_MOTION_DRIVER, (uint8_t *)&response);
-				// clear_error();
-				return false;
-			}
+			if (result == hardware_command_result::state_error)
+				if (response.state == command_failed_incorrect_motion_mode)
+					motorHardware = motor_hardware();
 
-			LOG_DATA("Failed to arm motor %i\n", response.state);
+			parse_command_error("Failed to arm motor", result, response);
+			return false;
 		}
-		return false;
+
+		return true;
 	}
 
 	bool disarm_motion()
@@ -247,18 +262,10 @@ struct robot_controller
 		device_response response;
 
 		LOG_DATA("Disarming motor\n");
-		if (!motorHardware.disarm_motion(response))
+		if (hardware_command_result result = motorHardware.disarm_motion(response); result != hardware_command_result::good)
 		{
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			return true;
-		}
-		else
-		{
-			LOG_DATA("Failed to disarm motor %i\n", response.state);
+			parse_command_error("Failed to disarm motor", result, response);
+			return false;
 		}
 
 		return false;
@@ -270,47 +277,28 @@ struct robot_controller
 
 		LOG_DATA("Setting Velocity %f, %f\n", linear, rotational);
 
-		if (!motorHardware.set_motion_velocity(response, linear, rotational))
+		if (hardware_command_result result = motorHardware.set_motion_velocity(response, linear, rotational); result != hardware_command_result::good)
 		{
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			return true;
-		}
-		else
-		{
-			LOG_DATA("Failed to set velocity %i\n", response.state);
-			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
-		}
+			parse_command_error("Failed to set velocity", result, response);
 
-		return false;
+			return false;
+		}
+		return true;
 	}
 
 	bool enable_direct_motor_commands()
 	{
 		device_response response;
 
-		LOG_DATA("Enabling motor passthrough\n")
+		LOG_DATA("Enabling direct motor commands\n")
 
-		if (!motorHardware.enable_direct_motor_commands(response))
+		if (hardware_command_result result = motorHardware.enable_direct_motor_commands(response); result != hardware_command_result::good)
 		{
-			LOG_DATA("Failed to enable motor passthrough due to a communication error\n");
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			return true;
-		}
-		else
-		{
-			LOG_DATA("Failed to enable motor command passthrough %i\n", response.state);
-			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+			parse_command_error("Failed to enable direct motor commands", result, response);
+			return false;
 		}
 
-		return false;
+		return true;
 	}
 
 	bool disable_direct_motor_commands()
@@ -319,23 +307,14 @@ struct robot_controller
 
 		LOG_DATA("Disable motor passthrough\n")
 
-		if (!motorHardware.disable_direct_motor_commands(response))
+		if (hardware_command_result result = motorHardware.disable_direct_motor_commands(response); result != hardware_command_result::good)
 		{
-			LOG_DATA("Failed to disable motor passthrough due to a communication error\n");
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			return true;
-		}
-		else
-		{
-			LOG_DATA("Failed to disable motor command passthrough %i\n", response.state);
-			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+			parse_command_error("Failed to disable direct motor commands", result, response);
+
+			return false;
 		}
 
-		return false;
+		return true;
 	}
 
 	bool set_motor_light_state(uint8_t motor, bool enableLowerLight, bool enableUpperLight)
@@ -344,22 +323,14 @@ struct robot_controller
 
 		LOG_DATA("Setting light state\n")
 
-		if (!motorHardware.set_motor_light_state(response, motor, enableLowerLight, enableUpperLight))
+		if (hardware_command_result result = motorHardware.set_motor_light_state(response, motor, enableLowerLight, enableUpperLight); result != hardware_command_result::good)
 		{
-			if (!motorHardware.is_good())
-				return false;
-		}
-		else if (response.state == command_ok)
-		{
-			return true;
-		}
-		else
-		{
-			LOG_DATA("Failed setting light state %i\n", response.state);
-			get_motion_driver_command_response_string(SET_VELOCITY_TARGET_MOTION_DRIVER, (uint8_t *)&response);
+			parse_command_error("Failed setting light state", result, response);
+
+			return false;
 		}
 
-		return false;
+		return true;
 	}
 
   private:
@@ -417,7 +388,7 @@ void test_robot_passthrough(robot_controller &robot)
 	for (size_t i = 0; i < 10; i++)
 	{
 		uint8_t motor = i & 1 << 2;
-		if(motor)
+		if (motor)
 			motor = 1;
 
 		robot.set_motor_light_state(motor, i & 1, i & 1 << 1);
