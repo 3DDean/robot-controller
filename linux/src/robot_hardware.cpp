@@ -112,14 +112,173 @@ motor_hardware::command_result motor_hardware::disable_direct_motor_commands(dev
 		DISABLE_MOTOR_COMMAND_PASSTHROUGH);
 }
 
+motor_hardware::command_result motor_hardware::arm_motor(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		arm_motor_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::disarm_motor(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		disarm_motor_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::get_motor_state(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_motor_status_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::get_motor_control_config(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_motor_control_config_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::set_motor_modulation_method(device_response &response, uint8_t motor, modulation_method_t method)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		set_modulation_method_motor_control_command, method);
+}
+
+motor_hardware::command_result motor_hardware::set_motor_motion_method(device_response &response, uint8_t motor, motion_method_t method)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		set_motion_method_motor_control_command, method);
+}
+
+motor_hardware::command_result motor_hardware::set_motor_motion_target(device_response &response, uint8_t motor, float target)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		set_motion_target_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::get_motor_error(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_motor_error_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::get_motor_pid_parameters(device_response &response, uint8_t motor, feedback_controller_enum_t identifier)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_motor_pid_parameters_motor_control_command,
+		identifier);
+}
+
+motor_hardware::command_result motor_hardware::set_motor_pid_parameters(
+	device_response &response,
+	uint8_t motor,
+	feedback_controller_enum_t identifier,
+	feedback_controller_parameters parameters)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		set_motor_pid_parameters_motor_control_command,
+		identifier,
+		parameters);
+}
+
+motor_hardware::command_result motor_hardware::start_measuring_pid_metrics(
+	device_response &response,
+	uint8_t motor,
+	feedback_controller_enum_t identifier,
+	float setValue,
+	float desiredAmplitude)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		start_measuring_pid_metrics_motor_control_command,
+		identifier,
+		setValue,
+		desiredAmplitude);
+}
+
+motor_hardware::command_result motor_hardware::stop_measuring_pid_metrics(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		stop_measuring_pid_metrics_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::get_pid_metrics(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_pid_metrics_motor_control_command);
+}
+
+motor_hardware::command_result motor_hardware::get_available_motor_peripherals(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_available_peripherals_command);
+}
+
+motor_hardware::command_result motor_hardware::get_motor_peripherals_state(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_peripherals_state_command);
+}
+
 motor_hardware::command_result motor_hardware::set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight)
 {
 	uint8_t lightState = (uint8_t)enableLowerLight | (enableUpperLight << 1);
 	return send_motor_passthrough_command(
 		response,
 		motor,
-		98,
+		set_light_state_command,
 		lightState);
+}
+
+motor_hardware::command_result motor_hardware::motor_keep_alive(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		keep_communications_alive_command);
+}
+
+motor_hardware::command_result motor_hardware::get_motor_communication_timeout_config(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_communications_timeout_config_command);
+}
+
+motor_hardware::command_result motor_hardware::set_motor_communications_timeout_config(device_response &response, uint8_t motor, motor_timeout_behavior_t behavior, uint16_t periodMS)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		set_communications_timeout_config_command);
 }
 
 motor_hardware::command_result motor_hardware::motor_hardware::process_libusb_result(libusb_error result)
@@ -147,20 +306,20 @@ motor_hardware::command_result motor_hardware::read_result(device_response &resp
 	int transferredBytes = 0;
 	libusb_error result = bulk_transfer(0x81, &response.command, sizeof(response), timeout, transferredBytes);
 
-	if(command_result commsResult = process_libusb_result(result); commsResult != command_result::good)
+	if (command_result commsResult = process_libusb_result(result); commsResult != command_result::good)
 	{
 		LOG_DATA("Communication error on response read\n");
 		return commsResult;
 	}
 
-	if(transferredBytes < RESPONSE_HEADER_SIZE)
+	if (transferredBytes < RESPONSE_HEADER_SIZE)
 	{
 		LOG_DATA("Response header incomplete, Received %i\n", transferredBytes);
 		return command_result::communication_error;
 	}
-	else if(uint32_t responseSize = response.argSize + RESPONSE_HEADER_SIZE; responseSize != transferredBytes)
+	else if (uint32_t responseSize = response.argSize + RESPONSE_HEADER_SIZE; responseSize != transferredBytes)
 	{
-		if(transferredBytes < responseSize)
+		if (transferredBytes < responseSize)
 		{
 			LOG_DATA("Response incomplete. Reported Size %i, Bytes Transferred %i\n", responseSize, transferredBytes);
 		}
@@ -169,7 +328,6 @@ motor_hardware::command_result motor_hardware::read_result(device_response &resp
 			LOG_DATA("Response has more bytes than expected. Reported Size %i, Bytes Transferred %i\n", responseSize, transferredBytes);
 		}
 		return command_result::communication_error;
-
 	}
 
 	return command_result::good;

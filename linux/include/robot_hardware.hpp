@@ -694,6 +694,195 @@ struct motor_hardware
 		device_response &response);
 
 	/**
+	 * @brief Enable power to a motor
+	 *
+	 * @param response Response data
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result arm_motor(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Disable power to a motor
+	 *
+	 * @param response No response args,
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result disarm_motor(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get the state of the motor
+	 *
+	 * @param response Response data, Args can be interpreted as motor_state struct
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_motor_state(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get the motion and modulation methods used to control motors movement
+	 *
+	 * @param response Responses args can be interpreted as motion_config_packed
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_motor_control_config(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Set the modulation method used to energize motor coils
+	 *
+	 * @param response Response data, standard status codes + invalid enum, no return args
+	 * @param motor Identifier for the target motor
+	 * @param method Modulation method to use
+	 * @return command_result Details about the command execution
+	 */
+	command_result set_motor_modulation_method(
+		device_response &response,
+		uint8_t motor,
+		modulation_method_t method);
+
+	/**
+	 * @brief Set the motion method the motor uses to control it's rotation
+	 *
+	 * @param response Response data, standard status codes
+	 * @param motor Identifier for the target motor
+	 * @param method Motion method to use
+	 * @return command_result Details about the command execution
+	 */
+	command_result set_motor_motion_method(
+		device_response &response,
+		uint8_t motor,
+		motion_method_t method);
+
+	/**
+	 * @brief Set the motion target the motor will attempt to reach
+	 *
+	 * @param response Response data, standard status codes
+	 * @param motor Identifier for the target motor
+	 * @param target This can be interpreted as current, position, or velocity depending on motion method
+	 * @return command_result Details about the command execution
+	 */
+	command_result set_motor_motion_target(
+		device_response &response,
+		uint8_t motor,
+		float target);
+
+	/**
+	 * @brief Get any errors the motor might have
+	 *
+	 * Error codes:
+	 *
+	 * @param response Response data
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_motor_error(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get the pid parameters for a motor's feedback controller
+	 *
+	 * @param response Response data, Result args can be interpreted as feedback_controller_parameters
+	 * @param motor Identifier for the target motor
+	 *
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_motor_pid_parameters(
+		device_response &response,
+		uint8_t motor,
+		feedback_controller_enum_t identifier);
+
+	/**
+	 * @brief Set the pid parameters the motor will use for a feedback controller
+	 *
+	 * Result codes: Standard Results, invalid_enum
+	 *
+	 * @param response Response data,
+	 * @param motor Identifier for the target motor
+	 * @param identifier Identitier for target feedback controller
+	 * @param parameters Pid parameters
+	 * @return command_result Details about the command execution
+	 */
+	command_result set_motor_pid_parameters(
+		device_response &response,
+		uint8_t motor,
+		feedback_controller_enum_t identifier,
+		feedback_controller_parameters parameters);
+
+	/**
+	 * @brief Start measuring the performance for a feedback controller
+	 *
+	 * Error codes: invalid enum
+	 *
+	 * @param response Response data,
+	 * @param motor Identifier for the target motor
+	 * @param identifier Identifier for the target motor
+	 * @param setValue Set value for the metrics test
+	 * @param desiredAmplitude How close the actual value should be to stop measuring rise time
+	 * @return command_result Details about the command execution
+	 */
+	command_result start_measuring_pid_metrics(
+		device_response &response,
+		uint8_t motor,
+		feedback_controller_enum_t identifier,
+		float setValue,
+		float desiredAmplitude);
+
+	/**
+	 * @brief Stop measuring the performance of a feedback controller
+	 *
+	 * @param response Response data,
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result stop_measuring_pid_metrics(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get measured feedback metrics for a feedback controller
+	 *
+	 * @param response Response data, Args can be interpreted as pid_performance_metrics_packed
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_pid_metrics(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get the available peripherals on a specific motor, This does not guarantee hardware is actually present, just the hardware can actually process it
+	 *
+	 * @param response Response data, Args are interpreted as a peripherals_available,
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_available_motor_peripherals(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get the peripherals state for a specific motor
+	 *
+	 * @param response Response data, Args are interpreted as light_state
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_motor_peripherals_state(
+		device_response &response,
+		uint8_t motor);
+
+	/**
 	 * @brief Have the motor turn on or off it's lights if it has any
 	 *
 	 * @param response
@@ -707,6 +896,44 @@ struct motor_hardware
 		uint8_t motor,
 		bool enableLowerLight,
 		bool enableUpperLight);
+
+	/**
+	 * @brief A command that does nothing expect prevent a communication timeout in the motor
+	 *
+	 * @param response Response data
+	 * @param motor Identifier for the target motor
+	 * @return true Command processed without issue and response is available
+	 * @return false
+	 */
+	command_result motor_keep_alive(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Get the motor communication timeout config for a motor
+	 *
+	 * @param response Response data, communication_timeout_config_packed
+	 * @param motor Identifier for the target motor
+	 * @return command_result Details about the command execution
+	 */
+	command_result get_motor_communication_timeout_config(
+		device_response &response,
+		uint8_t motor);
+
+	/**
+	 * @brief Set communications timeout config for a specific motor
+	 *
+	 * @param response Response data,
+	 * @param motor Identifier for the target motor
+	 * @param behavior How the motor should behave when it times out
+	 * @param periodMS How long to wait in milliseconds before motor declares a timeout
+	 * @return command_result Details about the command execution
+	 */
+	command_result set_motor_communications_timeout_config(
+		device_response &response,
+		uint8_t motor,
+		motor_timeout_behavior_t behavior,
+		uint16_t periodMS);
 
   private:
 	command_result process_libusb_result(libusb_error result);
