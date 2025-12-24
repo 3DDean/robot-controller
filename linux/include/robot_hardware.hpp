@@ -1,12 +1,12 @@
 #pragma once
+#include "checksum.h"
 #include "libusb.hpp"
 #include "robot_hardware/interface.h"
 #include <cassert>
 #include <cstring>
 #include <iostream>
-#include <sstream>
-#include "checksum.h"
 #include <packed_utils.hpp>
+#include <sstream>
 
 #pragma pack(1)
 
@@ -38,17 +38,17 @@ struct motor_hardware_command<>
 	uint32_t timestamp;
 };
 
-template <typename...ArgsT>
+template <typename... ArgsT>
 motor_hardware_command(uint32_t, ArgsT...) -> motor_hardware_command<ArgsT...>;
 
-template<typename... ArgsT>
+template <typename... ArgsT>
 struct motor_command_passthrough
 {
-	motor_command_passthrough(uint8_t command, ArgsT... argsParam):
-		syncword('/'),
-		argSize(sizeof(args) + 1),
-		command(command),
-		args(argsParam...)
+	motor_command_passthrough(uint8_t command, ArgsT... argsParam)
+		: syncword('/'),
+		  argSize(sizeof(args) + 1),
+		  command(command),
+		  args(argsParam...)
 	{
 		// Make sure we don't have issues with structure padding
 		static_assert(get_packed_size<ArgsT...>() == sizeof(packed_tuple<ArgsT...>));
@@ -64,13 +64,13 @@ struct motor_command_passthrough
 	uint16_t checksum;
 };
 
-template<>
+template <>
 struct motor_command_passthrough<>
 {
-	motor_command_passthrough(uint8_t command):
-		syncword('/'),
-		argSize(1),
-		command(command)
+	motor_command_passthrough(uint8_t command)
+		: syncword('/'),
+		  argSize(1),
+		  command(command)
 	{
 		checksum = compute_crc_checksum(&syncword, 3);
 	}
@@ -213,7 +213,6 @@ inline const char *get_command_string(uint8_t command)
 		return "CLEAR_MOTION_DRIVER_ERROR";
 	case GET_MOTION_DRIVER_STATE:
 		return "GET_MOTION_DRIVER_STATE";
-
 
 	default:
 		return "unknown command id";
@@ -576,8 +575,8 @@ struct motor_hardware
 	motor_hardware(usb_device_handle &&handle);
 
 	bool is_good();
-	//TODO add imu sensor readings
-	//TODO Add commands setting motion_control_command_timeout_congfig 
+	// TODO add imu sensor readings
+	// TODO Add commands setting motion_control_command_timeout_congfig
 
 	command_result arm_motion(device_response &response);
 
