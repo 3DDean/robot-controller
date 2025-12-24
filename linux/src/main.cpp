@@ -317,15 +317,249 @@ struct robot_controller
 		return true;
 	}
 
+	bool arm_motor(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Arming motor %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.arm_motor(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to arm motor", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool disarm_motor(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Disarming motor %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.disarm_motor(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed disarm motor", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool get_motor_state(uint8_t motor, motor_state_packed &state)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor state %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_motor_state(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motor state", result, response);
+
+			return false;
+		}
+		return response.read_motor_args(state);
+	}
+
+	bool get_motor_control_config(uint8_t motor, motion_config_packed &config)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor control config %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_motor_control_config(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motor control config", result, response);
+
+			return false;
+		}
+		return response.read_motor_args(config);
+	}
+
+	bool set_motor_modulation_method(uint8_t motor, modulation_method_t method)
+	{
+		device_response response;
+
+		LOG_DATA("Setting motor modulation method %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.set_motor_modulation_method(response, motor, method); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to set motor modulation method", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool set_motor_motion_method(uint8_t motor, motion_method_t method)
+	{
+		device_response response;
+
+		LOG_DATA("Setting motor motion method %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.set_motor_motion_method(response, motor, method); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to set motor motion method", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool set_motor_motion_target(uint8_t motor, float target)
+	{
+		device_response response;
+
+		LOG_DATA("Setting motor motion target %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.set_motor_motion_target(response, motor, target); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to set motor motion target", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	// Incomplete,
+	bool get_motor_error(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor error %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_motor_error(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed setting light state", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool get_motor_pid_parameters(uint8_t motor, feedback_controller_enum_t identifier,
+								  set_feedback_controller_parameters &parameters)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor feedback parameters %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_motor_pid_parameters(response, motor, identifier); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motor feedback parameters", result, response);
+
+			return false;
+		}
+		return response.read_motor_args(parameters);
+	}
+
+	bool set_motor_pid_parameters(uint8_t motor, feedback_controller_enum_t identifier,
+								  feedback_controller_parameters parameters)
+	{
+		device_response response;
+
+		LOG_DATA("Setting motor %i feedback parameters for %i\n", motor, identifier)
+
+		if (hardware_command_result result = motorHardware.set_motor_pid_parameters(response, motor, identifier, parameters);
+			result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to set motor feedback parameters", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool start_measuring_pid_metrics(uint8_t motor, feedback_controller_enum_t identifier, float setValue,
+									 float desiredAmplitude)
+	{
+		device_response response;
+
+		LOG_DATA("Starting measuring motor %i feedback metrics for %i\n", motor, identifier)
+
+		if (hardware_command_result result = motorHardware.start_measuring_pid_metrics(response, motor, identifier, setValue, desiredAmplitude);
+			result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to start measuring motor feedback metrics", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool stop_measuring_pid_metrics(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Stopping motor %i from measuring feedback parameters\n", motor)
+
+		if (hardware_command_result result = motorHardware.stop_measuring_pid_metrics(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed setting light state", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool get_pid_metrics(uint8_t motor, pid_performance_metrics_packed &metrics)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor %i's measured feedback metrics\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_pid_metrics(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motors measured feedback metrics", result, response);
+
+			return false;
+		}
+		return response.read_motor_args(metrics);
+	}
+
+	// Incomplete
+	bool get_available_motor_peripherals(uint8_t motor, uint8_t &available)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor %i available parameters\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_available_motor_peripherals(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motor's available parameters", result, response);
+
+			return false;
+		}
+		return response.read_motor_args(available);
+	}
+
+	// THis function is incorrect
+	bool get_motor_peripherals_state(uint8_t motor, uint8_t state)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor %i peripheral state\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_motor_peripherals_state(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motor's peripheral state", result, response);
+
+			return false;
+		}
+
+		return response.read_motor_args(state);
+	}
+
 	bool set_motor_light_state(uint8_t motor, bool enableLowerLight, bool enableUpperLight)
 	{
 		device_response response;
 
-		LOG_DATA("Setting light state\n")
+		LOG_DATA("Setting motor %i's light state\n", motor)
 
 		if (hardware_command_result result = motorHardware.set_motor_light_state(response, motor, enableLowerLight, enableUpperLight); result != hardware_command_result::good)
 		{
-			parse_command_error("Failed setting light state", result, response);
+			parse_command_error("Failed setting motor's light state", result, response);
 
 			return false;
 		}
@@ -333,9 +567,94 @@ struct robot_controller
 		return true;
 	}
 
+	bool motor_keep_alive(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Sending keepalive to motor %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.motor_keep_alive(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to send keepalive to motor", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool get_motor_communication_timeout_config(uint8_t motor, motor_timeout_config &config)
+	{
+		device_response response;
+
+		LOG_DATA("Getting motor %i's communication timeout config\n", motor)
+
+		if (hardware_command_result result = motorHardware.get_motor_communication_timeout_config(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to get motor's communication timeout config", result, response);
+
+			return false;
+		}
+
+		return response.read_motor_args(config);
+	}
+
+	bool set_motor_communications_timeout_config(uint8_t motor, motor_timeout_behavior_t behavior, uint16_t periodMS)
+	{
+		device_response response;
+
+		LOG_DATA("Setting motor %i's communication timeout config\n", motor)
+
+		if (hardware_command_result result = motorHardware.set_motor_communications_timeout_config(response, motor, behavior, periodMS); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to set motor's communication timeout config", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
   private:
 	motor_hardware motorHardware;
 };
+
+bool test_pid(robot_controller &robot)
+{
+	if (!robot.enable_direct_motor_commands())
+	{
+		LOG_DATA("Failed to enabled motor passthrough\n");
+		return false;
+	}
+
+	set_feedback_controller_parameters feedbackParameters;
+
+	if (!robot.get_motor_pid_parameters(0, 2, feedbackParameters))
+	{
+		LOG_DATA("Failed to get pid parameters\n");
+		return false;
+	}
+
+	feedback_controller_parameters *arguments = &feedbackParameters.parameters;
+
+	std::cout << "Velocity controller \n"
+			  << "\tproportionalGain " << arguments->proportionalGain << "\n"
+			  << "\tintegratorGain " << arguments->integratorGain << "\n"
+			  << "\tdifferentiatorGain " << arguments->differentiatorGain << "\n"
+
+			  << "\tlowPassFilterTimeConstant " << arguments->lowPassFilterTimeConstant << "\n"
+
+			  << "\trampLimit " << arguments->rampLimit << "\n"
+
+			  << "\toutputLimit " << arguments->outputLimit.min << ", " << arguments->outputLimit.max << "\n"
+			  << "\tintegratorLimit " << arguments->integratorLimit.min << ", " << arguments->integratorLimit.max << "\n";
+
+	if (!robot.disable_direct_motor_commands())
+	{
+		LOG_DATA("Failed to disable motor passthrough\n");
+		return false;
+	}
+	std::this_thread::sleep_for(std::chrono::milliseconds(250));
+	return true;
+}
 
 void test_robot_linear_motion(robot_controller &robot, float linearTarget, int increments, float rotationAmount, int64_t timePerIncrement)
 {
@@ -426,10 +745,13 @@ int main(void)
 		}
 		else
 		{
-			test_robot_passthrough(robot);
-			int modifier = rand() % 20;
-			test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
-			std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+			if (test_pid(robot))
+			{
+				test_robot_passthrough(robot);
+				int modifier = rand() % 20;
+				test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
+				std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+			}
 		}
 	}
 
