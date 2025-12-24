@@ -584,7 +584,8 @@ struct motor_hardware
 	 * @param response Response data
 	 * @return command_result Details about the command execution
 	 */
-	command_result arm_motion(device_response &response);
+	command_result arm_motion(
+		device_response &response);
 
 	/**
 	 * @brief Have the motion driver to stop controlling motion
@@ -592,7 +593,8 @@ struct motor_hardware
 	 * @param response Response data
 	 * @return command_result Details about the command execution
 	 */
-	command_result disarm_motion(device_response &response);
+	command_result disarm_motion(
+		device_response &response);
 
 	/**
 	 * @brief Have the motion driver attempt to maintain desired rotational and linear velocity
@@ -602,7 +604,10 @@ struct motor_hardware
 	 * @param rotational Rotational velocity
 	 * @return command_result Details about the command execution
 	 */
-	command_result set_motion_velocity(device_response &response, float linear, float rotational);
+	command_result set_motion_velocity(
+		device_response &response,
+		float linear,
+		float rotational);
 
 	/**
 	 * @brief Set's how the robot controller should handle the status heartbeats
@@ -613,7 +618,11 @@ struct motor_hardware
 	 * @param timeoutMS How long to wait before timing out when a motor hasn't sent a response packet
 	 * @return command_result Details about the command execution
 	 */
-	command_result set_motor_heartbeat_config(device_response &response, uint8_t retries, uint16_t periodMS, uint16_t timeoutMS);
+	command_result set_motor_heartbeat_config(
+		device_response &response,
+		uint8_t retries,
+		uint16_t periodMS,
+		uint16_t timeoutMS);
 
 	// This one probably shouldn't
 	/**
@@ -624,7 +633,10 @@ struct motor_hardware
 	 * @param periodMS How long to wait before trigging a timeout
 	 * @return command_result Details about the command execution
 	 */
-	command_result set_motor_timeout_config(device_response &response, motor_timeout_behavior_t behavior, uint16_t periodMS);
+	command_result set_motor_timeout_config(
+		device_response &response,
+		motor_timeout_behavior_t behavior,
+		uint16_t periodMS);
 
 	/**
 	 * @brief Have the robot controller initialize it's motion driver
@@ -633,7 +645,9 @@ struct motor_hardware
 	 * @param force Whether the initialization process should be force
 	 * @return command_result Details about the command execution
 	 */
-	command_result initialize_motion_driver(device_response &response, bool force);
+	command_result initialize_motion_driver(
+		device_response &response,
+		bool force);
 
 	/**
 	 * @brief Get the motion driver state
@@ -641,7 +655,8 @@ struct motor_hardware
 	 * @param response Response data
 	 * @return command_result Details about the command execution
 	 */
-	command_result get_motion_driver_state(device_response &response);
+	command_result get_motion_driver_state(
+		device_response &response);
 
 	/**
 	 * @brief Get the error details of the motion driver if it has any
@@ -649,7 +664,8 @@ struct motor_hardware
 	 * @param response Response data
 	 * @return command_result Details about the command execution
 	 */
-	command_result get_motion_driver_error(device_response &response);
+	command_result get_motion_driver_error(
+		device_response &response);
 
 	/**
 	 * @brief Clear any errors the motion driver might have
@@ -665,7 +681,8 @@ struct motor_hardware
 	 * @param response Response data
 	 * @return command_result Details about the command execution
 	 */
-	command_result enable_direct_motor_commands(device_response &response);
+	command_result enable_direct_motor_commands(
+		device_response &response);
 
 	/**
 	 * @brief  sending of commands directly to the motors, but disables the motion control driver
@@ -673,7 +690,8 @@ struct motor_hardware
 	 * @param response Response data
 	 * @return command_result Details about the command execution
 	 */
-	command_result disable_direct_motor_commands(device_response &response);
+	command_result disable_direct_motor_commands(
+		device_response &response);
 
 	/**
 	 * @brief Have the motor turn on or off it's lights if it has any
@@ -684,7 +702,11 @@ struct motor_hardware
 	 * @param enableUpperLight State of the lower light
 	 * @return command_result Details about the command execution
 	 */
-	command_result set_motor_light_state(device_response &response, uint8_t motor, bool enableLowerLight, bool enableUpperLight);
+	command_result set_motor_light_state(
+		device_response &response,
+		uint8_t motor,
+		bool enableLowerLight,
+		bool enableUpperLight);
 
   private:
 	command_result process_libusb_result(libusb_error result);
