@@ -140,6 +140,7 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 	bool disarmMotor = false;
 	int state = command_ok;
 
+	uint8_t argSize = 0;
 	uint8_t *nextArgs = &consolidationBuffer->args[DIFFERENTIAL_MOTOR_COUNT];
 	uint8_t *bufferEnd = (uint8_t *)&consolidationBuffer + 64;
 	for (int i = 0; i < DIFFERENTIAL_MOTOR_COUNT; i++)
@@ -155,6 +156,7 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 				memcpy(nextArgs, response->args, response->argSize);
 				consolidationBuffer->argSize += response->argSize;
 				nextArgs += response->argSize;
+				argSize += response->argSize;
 			}
 			else
 			{
@@ -173,8 +175,8 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 
 	if (consolidationBuffer)
 	{
-		consolidationBuffer->command = result->commandID;
 		consolidationBuffer->state = state;
+		consolidationBuffer->argSize = argSize + DIFFERENTIAL_MOTOR_COUNT;
 	}
 
 	return state;
@@ -201,7 +203,7 @@ void differential_driver_arm_motor_group_callback(motor_group_command_result_t *
 	}
 	if (userArgs)
 	{
-		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
+		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t);
 		run_callback(callbackData);
 	}
 }
@@ -248,7 +250,7 @@ void differential_driver_disarm_motor_group_callback(motor_group_command_result_
 
 	if (userArgs)
 	{
-		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
+		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t);
 		run_callback(callbackData);
 	}
 }
@@ -450,7 +452,7 @@ void differential_driver_motor_group_callback(motor_group_command_result_t *resu
 
 	if (userArgs)
 	{
-		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
+		callbackData->resultSize = resultBuffer->argSize + sizeof(command_result_buffer_t);
 		run_callback(callbackData);
 	}
 }
