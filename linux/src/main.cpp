@@ -451,7 +451,7 @@ struct robot_controller
 	{
 		device_response response;
 
-		LOG_DATA("Getting motor feedback parameters %i\n", motor)
+		LOG_DATA("Getting motor feedback parameters %i for %s\n", motor, get_feedback_controller_name(identifier))
 
 		if (hardware_command_result result = motorHardware.get_motor_pid_parameters(response, motor, identifier); result != hardware_command_result::good)
 		{
@@ -467,7 +467,7 @@ struct robot_controller
 	{
 		device_response response;
 
-		LOG_DATA("Setting motor %i feedback parameters for %i\n", motor, identifier)
+		LOG_DATA("Setting motor %i feedback parameters for %s\n", motor, get_feedback_controller_name(identifier))
 
 		if (hardware_command_result result = motorHardware.set_motor_pid_parameters(response, motor, identifier, parameters);
 			result != hardware_command_result::good)
@@ -484,7 +484,7 @@ struct robot_controller
 	{
 		device_response response;
 
-		LOG_DATA("Starting measuring motor %i feedback metrics for %i\n", motor, identifier)
+		LOG_DATA("Starting measuring motor %i feedback metrics for %s\n", motor, get_feedback_controller_name(identifier))
 
 		if (hardware_command_result result = motorHardware.start_measuring_pid_metrics(response, motor, identifier, setValue, desiredAmplitude);
 			result != hardware_command_result::good)
