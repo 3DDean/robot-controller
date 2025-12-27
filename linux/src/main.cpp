@@ -625,7 +625,53 @@ struct robot_controller
 	motor_hardware motorHardware;
 };
 
-bool test_pid(robot_controller &robot)
+const char *get_bool_string(uint8_t value)
+{
+	if (value)
+	{
+		return "true";
+	}
+	return "false";
+}
+
+void print_feedback_paremeters(uint8_t controller, feedback_controller_parameters &parameters)
+{
+	std::cout << get_feedback_controller_name(controller) << " paremeters\n"
+			  << "\tproportionalGain " << parameters.proportionalGain << "\n"
+			  << "\tintegratorGain " << parameters.integratorGain << "\n"
+			  << "\tdifferentiatorGain " << parameters.differentiatorGain << "\n"
+
+			  << "\tlowPassFilterTimeConstant " << parameters.lowPassFilterTimeConstant << "\n"
+
+			  << "\trampLimit " << parameters.rampLimit << "\n"
+
+			  << "\toutputLimit " << parameters.outputLimit.min << ", " << parameters.outputLimit.max << "\n"
+			  << "\tintegratorLimit " << parameters.integratorLimit.min << ", " << parameters.integratorLimit.max << "\n";
+}
+
+void print_feedback_metrics(uint8_t controller, pid_performance_metrics_packed &metrics)
+{
+	std::cout << "Measured metrics for" << get_feedback_controller_name(controller) << "\n"
+			  << "\tisOvershooting " << get_bool_string(metrics.isOvershooting) << "\n"
+			  << "\twasInBounds " << get_bool_string(metrics.wasInBounds) << "\n"
+
+			//   << "\tstartTime " << metrics.startTime << "\n"
+			  << "\tsettleTime " << metrics.settleTime << "\n"
+			  << "\triseTime " << metrics.riseTime << "\n"
+
+			  << "\tdesiredAmplitude " << metrics.desiredAmplitude << "\n"
+
+			  << "\tpeakTime " << metrics.peakTime - metrics.startTime << "\n"
+			  << "\tpeak " << metrics.peak << "\n"
+
+			  << "\tlastAbsError " << metrics.lastAbsError << "\n"
+			  << "\tlastValue " << metrics.lastValue << "\n"
+			  << "\toutput " << metrics.output << "\n"
+
+			  << "\tstartValue " << metrics.startValue << "\n";
+}
+
+bool test_pid(robot_controller &robot, uint8_t motor)
 {
 	if (!robot.enable_direct_motor_commands())
 	{
@@ -633,9 +679,35 @@ bool test_pid(robot_controller &robot)
 		return false;
 	}
 
-	set_feedback_controller_parameters feedbackParameters;
+	uint8_t feedbackController = 1;
+	set_feedback_controller_parameters feedbackParameters = {
+		.targetController = feedbackController,
+		.parameters = {
+			.proportionalGain = 1,
+			.integratorGain = 200,
+			.differentiatorGain = 0,
 
-	if (!robot.get_motor_pid_parameters(0, 2, feedbackParameters))
+			.lowPassFilterTimeConstant = 1,
+
+			.rampLimit = 30,
+
+			.outputLimit = {
+				.min = -36,
+				.max = 36,
+			},
+			.integratorLimit = {
+				.min = -25,
+				.max = 25,
+			},
+		}};
+
+	if (!robot.set_motor_pid_parameters(motor, feedbackController, feedbackParameters.parameters))
+	{
+		LOG_DATA("Failed to set pid parameters\n");
+		return false;
+	}
+
+	if (!robot.get_motor_pid_parameters(motor, feedbackController, feedbackParameters))
 	{
 		LOG_DATA("Failed to get pid parameters\n");
 		return false;
@@ -643,24 +715,41 @@ bool test_pid(robot_controller &robot)
 
 	feedback_controller_parameters *arguments = &feedbackParameters.parameters;
 
-	std::cout << "Velocity controller \n"
-			  << "\tproportionalGain " << arguments->proportionalGain << "\n"
-			  << "\tintegratorGain " << arguments->integratorGain << "\n"
-			  << "\tdifferentiatorGain " << arguments->differentiatorGain << "\n"
+	print_feedback_paremeters(feedbackController, feedbackParameters.parameters);
 
-			  << "\tlowPassFilterTimeConstant " << arguments->lowPassFilterTimeConstant << "\n"
+	if (!robot.start_measuring_pid_metrics(motor, feedbackController, -0.5, 0.1))
+	{
+		LOG_DATA("Failed to start feedback controller test\n");
+		return false;
+	}
 
-			  << "\trampLimit " << arguments->rampLimit << "\n"
+	std::this_thread::sleep_for(std::chrono::milliseconds(90));
 
-			  << "\toutputLimit " << arguments->outputLimit.min << ", " << arguments->outputLimit.max << "\n"
-			  << "\tintegratorLimit " << arguments->integratorLimit.min << ", " << arguments->integratorLimit.max << "\n";
+
+	pid_performance_metrics_packed metrics;
+
+	for (std::size_t i = 0; i < 100; i++)
+	{
+		if (!robot.get_pid_metrics(motor, metrics))
+		{
+			LOG_DATA("Failed to get feedback controller metrics\n");
+			return false;
+		}
+		print_feedback_metrics(feedbackController, metrics);
+	}
+
+	if (!robot.stop_measuring_pid_metrics(motor))
+	{
+		LOG_DATA("Failed to stop feedback controller test\n");
+		return false;
+	}
 
 	if (!robot.disable_direct_motor_commands())
 	{
 		LOG_DATA("Failed to disable motor passthrough\n");
 		return false;
 	}
-	std::this_thread::sleep_for(std::chrono::milliseconds(250));
+	std::this_thread::sleep_for(std::chrono::milliseconds(1500));
 	return true;
 }
 
@@ -720,7 +809,7 @@ void test_robot_passthrough(robot_controller &robot)
 
 		robot.set_motor_light_state(motor, i & 1, i & 1 << 1);
 
-		std::this_thread::sleep_for(std::chrono::milliseconds(250));
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
 	}
 
 	robot.disable_direct_motor_commands();
@@ -753,13 +842,16 @@ int main(void)
 		}
 		else
 		{
-			if (test_pid(robot))
-			{
-				test_robot_passthrough(robot);
-				int modifier = rand() % 20;
-				test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
-				std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-			}
+			test_pid(robot, 0);
+			std::cout << "\n";
+			// test_pid(robot, 1);
+			// if ()
+			// {
+			// 	test_robot_passthrough(robot);
+			// 	int modifier = rand() % 20;
+			// 	test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
+			// 	std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+			// }
 		}
 	}
 
