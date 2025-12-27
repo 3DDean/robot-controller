@@ -504,7 +504,7 @@ struct robot_controller
 
 		if (hardware_command_result result = motorHardware.stop_measuring_pid_metrics(response, motor); result != hardware_command_result::good)
 		{
-			parse_command_error("Failed setting light state", result, response);
+			parse_command_error("Failed to stop motor metrics test", result, response);
 
 			return false;
 		}
