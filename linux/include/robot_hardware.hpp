@@ -4,6 +4,7 @@
 #include "robot_hardware/interface.h"
 #include <cassert>
 #include <cstring>
+#include <fixed_point.hpp>
 #include <iostream>
 #include <packed_utils.hpp>
 #include <sstream>
@@ -41,6 +42,81 @@ struct motor_hardware_command<>
 template <typename... ArgsT>
 motor_hardware_command(uint32_t, ArgsT...) -> motor_hardware_command<ArgsT...>;
 
+struct limit_fixed_point
+{
+	fixed_point min;
+	fixed_point max;
+};
+
+struct feedback_controller_parameters_fixed_point
+{
+	fixed_point proportionalGain;
+	fixed_point integratorGain;
+	fixed_point differentiatorGain;
+
+	fixed_point lowPassFilterTimeConstant;
+
+	fixed_point rampLimit;
+
+	limit_fixed_point outputLimit;
+	limit_fixed_point integratorLimit;
+};
+
+template <typename T>
+struct motor_native_conversion
+{
+	using type = T;
+	static constexpr inline T apply(T arg) { return arg; }
+};
+
+template <typename T>
+static inline constexpr auto convert_to_motor_native(T &args)
+{
+	return motor_native_conversion<T>::apply(args);
+}
+
+template <>
+struct motor_native_conversion<float>
+{
+	using type = fixed_point;
+
+	static constexpr inline fixed_point apply(float arg) { return float_to_fixed(arg); }
+};
+
+template <>
+struct motor_native_conversion<limit_packed>
+{
+	using type = limit_fixed_point;
+	static constexpr inline limit_fixed_point apply(limit_packed arg)
+	{
+		return limit_fixed_point{
+			.min = convert_to_motor_native(arg.min),
+			.max = convert_to_motor_native(arg.max)};
+	}
+};
+
+template <>
+struct motor_native_conversion<feedback_controller_parameters>
+{
+	using type = feedback_controller_parameters_fixed_point;
+
+	static constexpr inline type apply(feedback_controller_parameters arg)
+	{
+		return feedback_controller_parameters_fixed_point{
+			.proportionalGain = convert_to_motor_native(arg.proportionalGain),
+			.integratorGain = convert_to_motor_native(arg.integratorGain),
+			.differentiatorGain = convert_to_motor_native(arg.differentiatorGain),
+
+			.lowPassFilterTimeConstant = convert_to_motor_native(arg.lowPassFilterTimeConstant),
+
+			.rampLimit = convert_to_motor_native(arg.rampLimit),
+
+			.outputLimit = convert_to_motor_native(arg.outputLimit),
+			.integratorLimit = convert_to_motor_native(arg.integratorLimit),
+		};
+	}
+};
+
 template <typename... ArgsT>
 struct motor_command_passthrough
 {
@@ -48,7 +124,7 @@ struct motor_command_passthrough
 		: syncword('/'),
 		  argSize(sizeof(args) + 1),
 		  command(command),
-		  args(argsParam...)
+		  args(convert_to_motor_native(argsParam)...)
 	{
 		// Make sure we don't have issues with structure padding
 		static_assert(get_packed_size<ArgsT...>() == sizeof(packed_tuple<ArgsT...>));
@@ -59,7 +135,7 @@ struct motor_command_passthrough
 	uint8_t syncword;
 	uint8_t argSize;
 	uint8_t command;
-	packed_tuple<ArgsT...> args;
+	packed_tuple<typename motor_native_conversion<ArgsT>::type...> args;
 
 	uint16_t checksum;
 };
@@ -75,7 +151,6 @@ struct motor_command_passthrough<>
 		checksum = compute_crc_checksum(&syncword, 3);
 	}
 
-	uint8_t motor;
 	uint8_t syncword;
 	uint8_t argSize;
 	uint8_t command;
@@ -172,6 +247,17 @@ inline const char *get_response_state_string(uint8_t state)
 		return "command_failed_motor_responded_unknown_command";
 	case command_failed_motor_checksum_check_failed:
 		return "command_failed_motor_checksum_check_failed";
+	case command_failed_incorrect_passthrough_mode:
+		return "command_failed_incorrect_passthrough_mode";
+
+	case command_failed_passthrough_missing_syncword:
+		return "command_failed_passthrough_missing_syncword";
+	case command_failed_passthrough_size_incorrect:
+		return "command_failed_passthrough_size_incorrect";
+	case command_failed_argument_missing:
+		return "command_failed_argument_missing";
+	case command_failed_result_would_overflow:
+		return "command_failed_result_would_overflow";
 	default:
 		return "unknown state";
 	}
@@ -260,6 +346,12 @@ enum native_motor_commands
 	start_measuring_pid_metrics_motor_control_command = 10 | motor_command_group,
 	stop_measuring_pid_metrics_motor_control_command = 11 | motor_command_group,
 	get_pid_metrics_motor_control_command = 12 | motor_command_group,
+
+	get_low_pass_filter_parameters = 13 | motor_command_group,
+	set_low_pass_filter_parameters = 14 | motor_command_group,
+
+	save_motor_parameters = 15 | motor_command_group,
+	load_motor_parameters = 16 | motor_command_group,
 
 	get_available_peripherals_command = 0 | peripheral_command_group,
 	get_peripherals_state_command = 1 | peripheral_command_group,
@@ -372,7 +464,24 @@ inline const char *get_motor_result_state_name(uint8_t state)
 	case command_unrecognized_command_identifier:
 		return "unrecognized_command_identifier";
 	default:
-		return "unknown command";
+		return "unknown state";
+	}
+}
+
+inline const char *get_feedback_controller_name(uint8_t feedbackController)
+{
+	switch (feedbackController)
+	{
+	case 0:
+		return "direct current feedback controller";
+	case 1:
+		return "quadrature current feedback controller";
+	case 2:
+		return "velocity feedback controller";
+	case 3:
+		return "angle feedback controller";
+	default:
+		return "unknown feedback controller";
 	}
 }
 
