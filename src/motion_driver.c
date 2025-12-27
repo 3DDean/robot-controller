@@ -364,6 +364,8 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 	uint8_t state = resultBuffer->state;
 
 callback:
+
+	callbackData->resultSize += resultBuffer->argSize;
 	run_callback(callbackData);
 	return state;
 }
