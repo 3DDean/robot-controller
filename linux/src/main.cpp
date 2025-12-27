@@ -54,6 +54,7 @@ void iso_packet_handle_transfer_callback(struct libusb_transfer *transfer)
 	}
 }
 
+int failureCount = 0;
 usb_device_handle open_device(usb_device_list &deviceList)
 {
 	for (usb_device device : deviceList)
@@ -64,6 +65,12 @@ usb_device_handle open_device(usb_device_list &deviceList)
 		{
 			return std::move(device.open());
 		}
+	}
+
+	if (failureCount++ > 0)
+	{
+		LOG_DATA("Failed to find device\n")
+		failureCount = 0;
 	}
 	return std::move(usb_device_handle());
 }
@@ -232,6 +239,7 @@ struct robot_controller
 				}
 			} while (true);
 		}
+
 		return false;
 	}
 
