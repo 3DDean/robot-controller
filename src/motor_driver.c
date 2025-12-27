@@ -275,10 +275,10 @@ void queue_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeo
 	driver->nextCommand = init_motor_command(buffer, callback, userPtr, userData, timeout);
 }
 
-void read_receiving(motor_driver_t *motor, uint8_t *dest, uint32_t offset)
+uint8_t read_receiving(motor_driver_t *motor, uint32_t offset)
 {
 	// assert(offset < 32);
-	*dest = motor->receivingBuffer[offset];
+	return motor->receivingBuffer[offset];
 }
 
 void motor_transfer_active_command(motor_driver_t *motor)
@@ -287,7 +287,6 @@ void motor_transfer_active_command(motor_driver_t *motor)
 	// Start dma transfer
 	dma_channel_transfer_from_buffer_now(motor->transmissionDmaChannel, motor->activeCommand.buffer, packetSize);
 	motor->responseState = waiting_for_response_keyword;
-	motor->responseHead = motor->responseBuffer;
 	motor->responseError = 0;
 }
 
@@ -332,6 +331,15 @@ void motor_response_finished(motor_driver_t *const driver, uint8_t state, void *
 	driver->activeCommand.callback(response, size + MOTOR_RESPONSE_HEADER_SIZE, driver->activeCommand.userPtr, driver->activeCommand.userData);
 }
 
+void write_response_data(motor_driver_t *const motor, const uint8_t character)
+{
+	assert(motor->responseHead < motor->responseBuffer + 64);
+
+	*motor->responseHead = character;
+	motor->responseHead++;
+}
+
+// TODO reimplment 
 void read_buffer(motor_driver_t *const motor)
 {
 	uint8_t index = dma_channel_hw_addr(motor->receivingDmaChannel)->transfer_count;
@@ -342,16 +350,16 @@ void read_buffer(motor_driver_t *const motor)
 
 	for (uint32_t i = 0; i < amountRead; i++)
 	{
-		uint8_t readChar;
-		read_receiving(motor, &readChar, offset + i);
+		uint8_t readChar = read_receiving(motor, offset + i);
 		// TODO loop through and add copy data
 		switch (motor->responseState)
 		{
 		case waiting_for_response_keyword:
 			if (readChar == MOTOR_PACKET_SYNCWORD)
 			{
-				*motor->responseHead = readChar;
-				motor->responseHead++;
+				motor->responseHead = motor->responseBuffer;
+
+				write_response_data(motor, readChar);
 				motor->responseState = waiting_for_response_size;
 				motor->lastSyncword = offset + i;
 			}
@@ -366,18 +374,16 @@ void read_buffer(motor_driver_t *const motor)
 				motor->lastIndex = index;
 				return;
 			}
-			*motor->responseHead = readChar;
+			write_response_data(motor, readChar);
 
 			motor->responseState = waiting_for_response_data;
-			motor->responseHead++;
 		}
 		break;
 		case waiting_for_response_data: {
-			*motor->responseHead = readChar;
+			write_response_data(motor, readChar);
 
 			assert(motor->readRemaining < 64);
 			motor->readRemaining--;
-			motor->responseHead++;
 
 			if (motor->readRemaining == 0)
 			{
@@ -391,7 +397,6 @@ void read_buffer(motor_driver_t *const motor)
 		case response_received:
 			break;
 		}
-		assert(motor->responseHead < motor->responseBuffer + 64);
 	}
 	motor->lastIndex = index;
 }
