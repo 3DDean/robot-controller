@@ -352,6 +352,7 @@ enum native_motor_commands
 
 	save_motor_parameters = 15 | motor_command_group,
 	load_motor_parameters = 16 | motor_command_group,
+	clear_motor_parameters = 17 | motor_command_group,
 
 	get_available_peripherals_command = 0 | peripheral_command_group,
 	get_peripherals_state_command = 1 | peripheral_command_group,
@@ -360,6 +361,8 @@ enum native_motor_commands
 	keep_communications_alive_command = 0 | communication_command_group,
 	get_communications_timeout_config_command = 1 | communication_command_group,
 	set_communications_timeout_config_command = 2 | communication_command_group,
+
+	shutdown_system_command = 3 | communication_command_group
 };
 
 typedef enum command_response_enum
@@ -377,6 +380,7 @@ typedef enum command_response_enum
 	command_invalid_parameter = ((uint8_t)-11),
 	command_safety_check_failed = ((uint8_t)-12),
 	command_unrecognized_command_identifier = ((uint8_t)-13),
+	command_save_failed = ((uint8_t)-14),
 } command_response_enum;
 
 inline const char *get_native_motor_command_name(uint8_t command)
@@ -463,6 +467,8 @@ inline const char *get_motor_result_state_name(uint8_t state)
 		return "safety_check_failed";
 	case command_unrecognized_command_identifier:
 		return "unrecognized_command_identifier";
+	case command_save_failed:
+		return "command_save_failed";
 	default:
 		return "unknown state";
 	}
@@ -1071,6 +1077,18 @@ struct motor_hardware
 		motor_timeout_behavior_t behavior,
 		uint16_t periodMS);
 
+	command_result get_low_pass_filter(device_response &response, uint8_t motor);
+
+	command_result set_low_pass_filter(device_response &response, uint8_t motor);
+
+	command_result save_settings(device_response &response, uint8_t motor);
+
+	command_result load_settings(device_response &response, uint8_t motor, bool forceDefault);
+
+	command_result clear_settings(device_response &response, uint8_t motor);
+
+	command_result shutdown_motor(device_response &response, uint8_t motor);
+
   private:
 	command_result process_libusb_result(libusb_error result);
 
@@ -1160,5 +1178,6 @@ struct motor_hardware
 
 	// TODO implement other commands
 
+	uint32_t timeoutCount;
 	usb_device_handle deviceHandle;
 };

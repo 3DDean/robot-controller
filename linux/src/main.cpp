@@ -628,6 +628,66 @@ struct robot_controller
 		return true;
 	}
 
+	bool save_settings(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Saving motor %i's current configuration\n", motor)
+
+		if (hardware_command_result result = motorHardware.save_settings(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to save motor's current configuration", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool load_settings(uint8_t motor, bool forceDefault)
+	{
+		device_response response;
+
+		LOG_DATA("Loading motor %i's stored configuration\n", motor)
+
+		if (hardware_command_result result = motorHardware.load_settings(response, motor, forceDefault); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to load motor's stored configuration", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool clear_settings(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Clearing motor %i's stored configuration\n", motor)
+
+		if (hardware_command_result result = motorHardware.clear_settings(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to Clear motor's stored configuration", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
+	bool shutdown_motor(uint8_t motor)
+	{
+		device_response response;
+
+		LOG_DATA("Shutting down motor %i\n", motor)
+
+		if (hardware_command_result result = motorHardware.shutdown_motor(response, motor); result != hardware_command_result::good)
+		{
+			parse_command_error("Shutting down motor %i", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
   private:
 	motor_hardware motorHardware;
 };

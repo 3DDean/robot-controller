@@ -231,6 +231,46 @@ motor_hardware::command_result motor_hardware::get_pid_metrics(device_response &
 		get_pid_metrics_motor_control_command);
 }
 
+motor_hardware::command_result motor_hardware::get_low_pass_filter(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		get_low_pass_filter_parameters);
+}
+
+motor_hardware::command_result motor_hardware::set_low_pass_filter(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		set_low_pass_filter_parameters);
+}
+
+motor_hardware::command_result motor_hardware::save_settings(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		save_motor_parameters);
+}
+
+motor_hardware::command_result motor_hardware::load_settings(device_response &response, uint8_t motor, bool forceDefault)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		load_motor_parameters, forceDefault);
+}
+
+motor_hardware::command_result motor_hardware::clear_settings(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		clear_motor_parameters);
+}
+
 motor_hardware::command_result motor_hardware::get_available_motor_peripherals(device_response &response, uint8_t motor)
 {
 	return send_motor_passthrough_command(
@@ -279,6 +319,14 @@ motor_hardware::command_result motor_hardware::set_motor_communications_timeout_
 		response,
 		motor,
 		set_communications_timeout_config_command);
+}
+
+motor_hardware::command_result motor_hardware::shutdown_motor(device_response &response, uint8_t motor)
+{
+	return send_motor_passthrough_command(
+		response,
+		motor,
+		shutdown_system_command);
 }
 
 motor_hardware::command_result motor_hardware::motor_hardware::process_libusb_result(libusb_error result)
