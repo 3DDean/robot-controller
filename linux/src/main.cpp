@@ -738,6 +738,109 @@ void print_feedback_metrics(uint8_t controller, pid_performance_metrics_packed &
 			  << "\tstartValue " << metrics.startValue << "\n";
 }
 
+bool test_load_save(robot_controller &robot, uint8_t motor)
+{
+	if (!robot.enable_direct_motor_commands())
+	{
+		LOG_DATA("Failed to enabled motor passthrough\n");
+		return false;
+	}
+
+	// if (!robot.clear_settings(motor))
+	// {
+	// 	LOG_DATA("Failed to clear settings\n");
+	// 	return false;
+	// }
+
+	uint8_t feedbackController = 1;
+	set_feedback_controller_parameters feedbackParameters = {
+		.targetController = feedbackController,
+
+		.parameters = {
+			.proportionalGain = 0,
+			.integratorGain = 0,
+			.differentiatorGain = 0,
+
+			.lowPassFilterTimeConstant = 0,
+
+			.rampLimit = 0,
+
+			.outputLimit = {
+				.min = -0,
+				.max = 0,
+			},
+			.integratorLimit = {
+				.min = -0,
+				.max = 0,
+			},
+		}};
+
+	if (!robot.set_motor_pid_parameters(motor, feedbackController, feedbackParameters.parameters))
+	{
+		LOG_DATA("Failed to set pid parameters\n");
+		return false;
+	}
+
+	set_feedback_controller_parameters feedbackParameters2;
+	if (!robot.get_motor_pid_parameters(motor, feedbackController, feedbackParameters2))
+	{
+		LOG_DATA("Failed to get pid parameters\n");
+		return false;
+	}
+
+	print_feedback_paremeters(feedbackController, feedbackParameters2.parameters);
+
+	if (!robot.save_settings(motor))
+	{
+		LOG_DATA("Failed to set pid parameters\n");
+		return false;
+	}
+
+	if (!robot.load_settings(motor, false))
+	{
+		LOG_DATA("Failed to get pid parameters\n");
+		return false;
+	}
+
+	// set_feedback_controller_parameters feedbackParameters2;
+	if (!robot.get_motor_pid_parameters(motor, feedbackController, feedbackParameters2))
+	{
+		LOG_DATA("Failed to get pid parameters\n");
+		return false;
+	}
+
+	print_feedback_paremeters(feedbackController, feedbackParameters2.parameters);
+
+	// if (feedbackParameters.parameters.proportionalGain != feedbackParameters2.parameters.proportionalGain)
+	// 	LOG_DATA("Saved parameter missmatch proportionalGain %f, %f", feedbackParameters.parameters.proportionalGain, feedbackParameters2.parameters.proportionalGain);
+	// if (feedbackParameters.parameters.integratorGain != feedbackParameters2.parameters.integratorGain)
+	// 	LOG_DATA("Saved parameter missmatch integratorGain %f, %f", feedbackParameters.parameters.integratorGain, feedbackParameters2.parameters.integratorGain);
+	// if (feedbackParameters.parameters.differentiatorGain != feedbackParameters2.parameters.differentiatorGain)
+	// 	LOG_DATA("Saved parameter missmatch differentiatorGain %f, %f", feedbackParameters.parameters.differentiatorGain, feedbackParameters2.parameters.differentiatorGain);
+
+	// if (feedbackParameters.parameters.lowPassFilterTimeConstant != feedbackParameters2.parameters.lowPassFilterTimeConstant)
+	// 	LOG_DATA("Saved parameter missmatch lowPassFilterTimeConstant %f, %f", feedbackParameters.parameters.lowPassFilterTimeConstant, feedbackParameters2.parameters.lowPassFilterTimeConstant);
+
+	// if (feedbackParameters.parameters.rampLimit != feedbackParameters2.parameters.rampLimit)
+	// 	LOG_DATA("Saved parameter missmatch rampLimit %f, %f", feedbackParameters.parameters.rampLimit, feedbackParameters2.parameters.rampLimit);
+
+	// if (feedbackParameters.parameters.outputLimit.min != feedbackParameters2.parameters.outputLimit.min)
+	// 	LOG_DATA("Saved parameter missmatch min %f, %f", feedbackParameters.parameters.outputLimit.min, feedbackParameters2.parameters.outputLimit.min);
+	// if (feedbackParameters.parameters.outputLimit.max != feedbackParameters2.parameters.outputLimit.max)
+	// 	LOG_DATA("Saved parameter missmatch max %f, %f", feedbackParameters.parameters.outputLimit.max, feedbackParameters2.parameters.outputLimit.max);
+
+	// if (feedbackParameters.parameters.integratorLimit.min != feedbackParameters2.parameters.integratorLimit.min)
+	// 	LOG_DATA("Saved parameter missmatch min %f, %f", feedbackParameters.parameters.integratorLimit.min, feedbackParameters2.parameters.integratorLimit.min);
+	// if (feedbackParameters.parameters.integratorLimit.max != feedbackParameters2.parameters.integratorLimit.max)
+	// 	LOG_DATA("Saved parameter missmatch max %f, %f", feedbackParameters.parameters.integratorLimit.max, feedbackParameters2.parameters.integratorLimit.max);
+
+	if (!robot.disable_direct_motor_commands())
+	{
+		LOG_DATA("Failed to disable motor passthrough\n");
+		return false;
+	}
+}
+
 bool test_pid(robot_controller &robot, uint8_t motor)
 {
 	if (!robot.enable_direct_motor_commands())
