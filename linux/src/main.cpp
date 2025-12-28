@@ -116,7 +116,14 @@ void parse_command_error(const char *const str, motor_hardware::command_result r
 	case motor_hardware::command_result::motor_state_error: {
 		direct_motor_command_response *direct = (direct_motor_command_response *)response.args;
 		// TODO figure out better parsing for this
-		LOG_DATA(" on motor %i, %s", direct->motor, get_motor_result_state_name(direct->state))
+		if (direct->state == command_failed_execution_state_not_ok)
+		{
+			LOG_DATA(" on motor %i,%s", direct->motor, get_motor_result_state_name(direct->args[1]));
+		}
+		else
+		{
+			LOG_DATA(" on motor %i,%s", direct->motor, get_response_state_string(direct->state));
+		}
 		break;
 	}
 
