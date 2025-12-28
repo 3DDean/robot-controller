@@ -114,7 +114,7 @@ uint8_t *motor_zero_out_command(motor_command_t *command)
 void motor_transfer_complete_callback(void* userData)
 {
 	motor_driver_t *driver = (motor_driver_t *)userData;
-	driver->syncwordTimeout = powman_timer_get_ms() + driver->timeoutConfig->syncwordTimeout;
+	driver->syncwordTimeout = powman_timer_get_ms() + driver->timeoutConfig->syncwordTimeout + driver->activeCommand.timeout;
 }
 
 void init_motor_dma_transmission_channel(motor_driver_t *driver)
@@ -744,8 +744,7 @@ void motor_communication_task(motor_driver_t *motor)
 
 		motor_transfer_active_command(motor);
 
-
-		motor->timeoutTime = powman_timer_get_ms() + motor->timeoutConfig->timeoutDuration;
+		motor->timeoutTime = powman_timer_get_ms() + motor->timeoutConfig->timeoutDuration + motor->activeCommand.timeout;
 		motor->syncwordTimeout = motor->timeoutTime;
 	}
 }

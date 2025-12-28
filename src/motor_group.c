@@ -87,7 +87,7 @@ int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const
 	if (!command)
 		return command_failed_failed_to_allocate_command_group_response;
 
-	uint64_t timeout = powman_timer_get_ms();
+	uint64_t timeout = 0;
 
 	const uint32_t motorCount = motorGroup->count;
 	const uint32_t size = get_motor_argument_size(commandID);
