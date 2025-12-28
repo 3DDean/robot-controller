@@ -309,6 +309,22 @@ void motor_passthrough_command_callback(command_result_buffer_t *response, uint3
 	run_callback(callbackData);
 }
 
+uint32_t get_motor_timeout(uint8_t command)
+{
+	switch (command)
+	{
+		// flash read write commands
+	case SAVE_MOTOR_PARAMETERS:
+		return 100;
+	case LOAD_MOTOR_PARAMETERS:
+		return 100;
+	case CLEAR_MOTOR_PARAMETERS:
+		return 200;
+	default:
+		return 0;
+	}
+}
+
 int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
 	command_callback_data_t *callbackData = NULL;
@@ -353,8 +369,10 @@ int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iter
 			goto callback;
 		}
 
+		uint32_t timeout = get_motor_timeout(commandPacket->commandId);
+
 		ref_buffer(commandStart);
-		queue_motor_command(motor, commandStart, 0, motor_passthrough_command_callback, callbackData, 0);
+		queue_motor_command(motor, commandStart, timeout, motor_passthrough_command_callback, callbackData, 0);
 		return command_ok;
 	}
 	else
