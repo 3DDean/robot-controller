@@ -101,7 +101,9 @@ typedef struct motor_driver
 	motor_command_t activeCommand;
 	motor_command_t nextCommand;
 
+	// Controls how the motor driver handles status heartbeat
 	motor_heartbeat_config_t *heartbeatConfig;
+	// Controls how the motor driver handles errors with non heartbeat commands
 	command_timeout_config_t *timeoutConfig;
 
 	// Number of failed heartbeats in a row
@@ -172,8 +174,17 @@ int motor_has_command_queued(motor_driver_t *driver);
 #define STOP_MEASURING_PID_METRICS_COMMAND	   (MOTOR_MOTOR_COMMAND_GROUP | 11)
 #define GET_MOTOR_MEASURED_PID_METRICS_COMMAND (MOTOR_MOTOR_COMMAND_GROUP | 12)
 
+#define GET_LOW_PASS_FILTER_PARAMETERS (MOTOR_MOTOR_COMMAND_GROUP | 13)
+#define SET_LOW_PASS_FILTER_PARAMETERS (MOTOR_MOTOR_COMMAND_GROUP | 14)
+
+#define SAVE_MOTOR_PARAMETERS (MOTOR_MOTOR_COMMAND_GROUP | 15)
+#define LOAD_MOTOR_PARAMETERS (MOTOR_MOTOR_COMMAND_GROUP | 16)
+#define CLEAR_MOTOR_PARAMETERS  (MOTOR_MOTOR_COMMAND_GROUP | 17)
+
 #define MOTOR_KEEPALIVE_COMMAND	 (MOTOR_COMMUNICATION_COMMAND_GROUP | 0)
 #define GET_MOTOR_TIMEOUT_CONFIG (MOTOR_COMMUNICATION_COMMAND_GROUP | 1)
 #define SET_MOTOR_TIMEOUT_CONFIG (MOTOR_COMMUNICATION_COMMAND_GROUP | 2)
+
+#define SHUTDOWN_MOTOR_COMMAND  (MOTOR_COMMUNICATION_COMMAND_GROUP | 3)
 
 #endif
