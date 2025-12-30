@@ -6,6 +6,7 @@ set(SOURCE_FILES
 	libusb.cpp
 	checksum.cpp
 	robot_hardware.cpp
+	gamepad.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include <iostream>
+#include "gamepad.h"
 
 struct vec3
 {
@@ -737,7 +738,7 @@ void print_feedback_metrics(uint8_t controller, pid_performance_metrics_packed &
 			  << "\tisOvershooting " << get_bool_string(metrics.isOvershooting) << "\n"
 			  << "\twasInBounds " << get_bool_string(metrics.wasInBounds) << "\n"
 
-			//   << "\tstartTime " << metrics.startTime << "\n"
+			  //   << "\tstartTime " << metrics.startTime << "\n"
 			  << "\tsettleTime " << metrics.settleTime << "\n"
 			  << "\triseTime " << metrics.riseTime << "\n"
 
@@ -910,7 +911,6 @@ bool test_pid(robot_controller &robot, uint8_t motor)
 
 	std::this_thread::sleep_for(std::chrono::milliseconds(90));
 
-
 	pid_performance_metrics_packed metrics;
 
 	for (std::size_t i = 0; i < 100; i++)
@@ -1000,14 +1000,157 @@ void test_robot_passthrough(robot_controller &robot)
 	robot.disable_direct_motor_commands();
 }
 
+
+enum input_actions
+{
+	set_forward_direction,
+	set_rotational_direction,
+	set_throttle,
+
+	toggle_headlights,
+	toggle_horn,
+	toggle_break,
+};
+
+struct robot_driver
+{
+	robot_driver(robot_controller &robot)
+		: robot(robot), isArmed(false)
+	{
+		throttleMax = 10;
+	}
+	bool isArmed;
+
+	bool arm_motion()
+	{
+		if (!robot.arm_motion())
+		{
+			LOG_DATA("Failed to arm motion");
+			isArmed = true;
+			return false;
+		}
+		lastCommand = std::chrono::system_clock::now() + std::chrono::milliseconds(100);
+		return true;
+	}
+
+	bool disarm_motion()
+	{
+		if (!robot.disarm_motion())
+		{
+			LOG_DATA("Failed to disarm motion");
+			return false;
+		}
+		lastCommand = std::chrono::system_clock::now() + std::chrono::milliseconds(100);
+		isArmed = false;
+		return false;
+	}
+
+	robot_controller &robot;
+
+	std::chrono::_V2::system_clock::time_point lastCommand;
+
+	float linearDirection;
+	float rotationalDirection;
+	float throttle;
+	float throttleMax;
+	void process_event_inputs()
+	{
+		input_action event;
+
+		bool updatedVelocity = false;
+
+		while (pop_action(&event))
+		{
+			switch (event.id)
+			{
+			case set_forward_direction:
+				linearDirection = event.axisValue;
+				updatedVelocity = true;
+				break;
+
+			case set_rotational_direction:
+				rotationalDirection = event.axisValue;
+				updatedVelocity = true;
+				break;
+
+			case set_throttle:
+				throttle = event.axisValue;
+				updatedVelocity = true;
+				break;
+
+			case toggle_headlights:
+				break;
+			case toggle_horn:
+				break;
+			case toggle_break:
+				break;
+			}
+		}
+
+		if (updatedVelocity)
+		{
+			float power = throttle * throttleMax;
+
+			if (power > 1.0f)
+			{
+				if (!isArmed)
+				{
+					arm_motion();
+				}
+			}
+			else
+			{
+				if (isArmed)
+				{
+					disarm_motion();
+				}
+			}
+
+			LOG_DATA("linearDirection %f, rotaional %f, Throttle %f\n", linearDirection, rotationalDirection, throttle);
+
+			if (!robot.set_motion_velocity(linearDirection * power, rotationalDirection * power))
+			{
+				LOG_DATA("Failed to set velocity");
+			}
+			else
+			{
+				lastCommand = std::chrono::system_clock::now() + std::chrono::milliseconds(100);
+			}
+		}
+		if(lastCommand < std::chrono::system_clock::now())
+		{
+			
+			if(robot.keep_motion_alive())
+			{
+				lastCommand = std::chrono::system_clock::now() + std::chrono::milliseconds(100);
+			}
+		}
+		
+		std::this_thread::sleep_for(std::chrono::milliseconds(1000 / 20));
+	}
+};
+
+// TODO figure out how to detect if controller has been disconnected
+
 int main(void)
 {
+	int controllerID = open_controller();
+
+	axis_mapping movementMapping[] =
+		{
+			{thumb_right_axis_y, set_forward_direction, true},
+			{thumb_right_axis_x, set_rotational_direction, true},
+			{trigger_right_button, set_throttle, false}};
+
+	configure_gamepad_axis(controllerID, movementMapping, sizeof(movementMapping) / sizeof(axis_mapping));
+
 	usb_library usbLibrary; // Initialize the library
 	usb_context usbContext = usbLibrary.get_context();
 	bool doRun = true;
 
 	robot_controller robot;
 	int loops = 0;
+	robot_driver driver(robot);
 
 	while (doRun)
 	{
@@ -1027,16 +1170,10 @@ int main(void)
 		}
 		else
 		{
-			test_pid(robot, 0);
-			std::cout << "\n";
-			// test_pid(robot, 1);
-			// if ()
-			// {
-			// 	test_robot_passthrough(robot);
-			// 	int modifier = rand() % 20;
-			// 	test_robot_linear_motion(robot, 3, 10 + modifier, 0, 50);
-			// 	std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-			// }
+
+			poll_events(controllerID);
+
+			driver.process_event_inputs();
 		}
 	}
 
