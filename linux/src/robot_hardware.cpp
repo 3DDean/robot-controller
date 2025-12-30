@@ -98,6 +98,13 @@ motor_hardware::command_result motor_hardware::clear_motion_driver_error(device_
 		CLEAR_MOTION_DRIVER_ERROR);
 }
 
+motor_hardware::command_result motor_hardware::keep_motion_alive(device_response &response)
+{
+	return execute_command(
+		response,
+		MOTION_DRIVER_KEEP_ALIVE_COMMAND);
+}
+
 motor_hardware::command_result motor_hardware::enable_direct_motor_commands(device_response &response)
 {
 	return execute_command(
@@ -378,6 +385,7 @@ motor_hardware::command_result motor_hardware::read_result(device_response &resp
 		return command_result::communication_error;
 	}
 
+	timeoutCount = 0;
 	return command_result::good;
 }
 

@@ -818,6 +818,14 @@ struct motor_hardware
 	command_result clear_motion_driver_error(device_response &response);
 
 	/**
+	 * @brief Send a do nothing command so the motion driver doesn't timeout
+	 * 
+	 * @param response 
+	 * @return command_result 
+	 */
+	command_result keep_motion_alive(device_response &response);
+
+	/**
 	 * @brief Enables sending of commands directly to the motors, but disables the motion control driver
 	 *
 	 * @param response Response data

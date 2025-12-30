@@ -257,6 +257,9 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		resultBuffer->state = command_ok;
 		break;
 	}
+	case MOTION_DRIVER_KEEP_ALIVE_COMMAND:
+		resultBuffer->state = command_ok;
+		break;
 	default:
 		resultBuffer->state = command_failed_unknown_command;
 		break;

@@ -301,6 +301,21 @@ struct robot_controller
 		return true;
 	}
 
+	bool keep_motion_alive()
+	{
+		device_response response;
+
+		LOG_DATA("Keeping motion alive\n");
+
+		if (hardware_command_result result = motorHardware.keep_motion_alive(response); result != hardware_command_result::good)
+		{
+			parse_command_error("Failed to keep motion alive", result, response);
+
+			return false;
+		}
+		return true;
+	}
+
 	bool enable_direct_motor_commands()
 	{
 		device_response response;
