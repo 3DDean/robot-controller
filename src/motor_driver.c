@@ -675,10 +675,15 @@ void motor_communication_task(motor_driver_t *motor)
 		}
 		else
 		{
+			// This could have some issues due to an potential issues between read_buffer
+			// time and this call. The way to fix this is by having this be called and stored
+			// in read_buffer
+			const uint64_t currentTime = powman_timer_get_ms();
+
 			if (motor->responseState == waiting_for_response_keyword)
 			{
-				// TODO make this dependant on dma transmission
-				if (motor->syncwordTimeout < powman_timer_get_ms())
+				// Check if we have started to receive a response withing expected time
+				if (motor->syncwordTimeout < currentTime)
 				{
 					if (!motor_resend_active_command(motor))
 					{
@@ -686,6 +691,7 @@ void motor_communication_task(motor_driver_t *motor)
 					}
 					else
 					{
+						// Grab current time as an interrupt could cause issues
 						motor->syncwordTimeout = powman_timer_get_ms() + motor->timeoutConfig->syncwordTimeout;
 					}
 
@@ -693,7 +699,7 @@ void motor_communication_task(motor_driver_t *motor)
 				}
 			}
 
-			if (motor->timeoutTime < powman_timer_get_ms())
+			if (motor->timeoutTime < currentTime)
 			{
 				motor_response_finished(motor, command_failed_timeout, NULL, 0);
 			}
