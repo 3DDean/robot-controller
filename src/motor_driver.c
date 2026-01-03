@@ -111,7 +111,7 @@ uint8_t *motor_zero_out_command(motor_command_t *command)
 	return buffer;
 }
 
-void motor_transfer_complete_callback(void* userData)
+void motor_transfer_complete_callback(void *userData)
 {
 	motor_driver_t *driver = (motor_driver_t *)userData;
 	driver->syncwordTimeout = powman_timer_get_ms() + driver->timeoutConfig->syncwordTimeout + driver->activeCommand.timeout;
@@ -339,7 +339,7 @@ void write_response_data(motor_driver_t *const motor, const uint8_t character)
 	motor->responseHead++;
 }
 
-// TODO reimplment 
+// TODO reimplment
 void read_buffer(motor_driver_t *const motor)
 {
 	uint8_t index = dma_channel_hw_addr(motor->receivingDmaChannel)->transfer_count;
@@ -443,22 +443,21 @@ int motor_response_correct_matching_id_check(motor_driver_t *const motor)
 
 	if (sentCommandID != receivedCommandID)
 	{
-		if(receivedCommandID == MOTOR_UNKNOWN_COMMAND_GROUP)
+		if (receivedCommandID == MOTOR_UNKNOWN_COMMAND_GROUP)
 		{
-			motor_response_packet_t* packet = (motor_response_packet_t *)motor->responseBuffer;
+			motor_response_packet_t *packet = (motor_response_packet_t *)motor->responseBuffer;
 
-			if(packet->result == (uint8_t)-5)
+			if (packet->result == (uint8_t)-5)
 			{
-				if(!motor_resend_active_command(motor))
+				if (!motor_resend_active_command(motor))
 				{
-					//TODO return command
+					// TODO return command
 					motor_response_finished(motor, command_failed_motor_checksum_check_failed, &packet->commandId, packet->size);
 				}
 			}
 			else
 			{
 				motor_response_finished(motor, command_failed_motor_responded_unknown_command, &packet->commandId, packet->size);
-
 			}
 		}
 		else
@@ -484,7 +483,7 @@ int motor_response_execution_state_check(motor_driver_t *const motor)
 	const uint8_t state = get_motor_response_packet_command_state((motor_response_packet_t *)motor->responseBuffer);
 	if (state != 0)
 	{
-		motor_response_packet_t* packet = (motor_response_packet_t *)motor->responseBuffer;
+		motor_response_packet_t *packet = (motor_response_packet_t *)motor->responseBuffer;
 
 		motor_response_finished(motor, command_failed_execution_state_not_ok, &packet->commandId, packet->size);
 		packetErrorCOunt++;
