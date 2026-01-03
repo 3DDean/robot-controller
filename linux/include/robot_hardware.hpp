@@ -9,6 +9,10 @@
 #include <packed_utils.hpp>
 #include <sstream>
 
+// TODO add processing for motor persistent operations result
+// TODO add enums for motors low pass filter
+// TODO add functions for locking/unlocking motor's persistent settings
+
 #pragma pack(1)
 
 template <typename... ArgsT>
@@ -380,7 +384,7 @@ typedef enum command_response_enum
 	command_invalid_parameter = ((uint8_t)-11),
 	command_safety_check_failed = ((uint8_t)-12),
 	command_unrecognized_command_identifier = ((uint8_t)-13),
-	command_save_failed = ((uint8_t)-14),
+	command_persistent_operation_failed = ((uint8_t)-14),
 } command_response_enum;
 
 inline const char *get_native_motor_command_name(uint8_t command)
@@ -467,8 +471,8 @@ inline const char *get_motor_result_state_name(uint8_t state)
 		return "safety_check_failed";
 	case command_unrecognized_command_identifier:
 		return "unrecognized_command_identifier";
-	case command_save_failed:
-		return "command_save_failed";
+	case command_persistent_operation_failed:
+		return "command_persistent_operation_failed";
 	default:
 		return "unknown state";
 	}
@@ -490,6 +494,29 @@ inline const char *get_feedback_controller_name(uint8_t feedbackController)
 		return "unknown feedback controller";
 	}
 }
+
+#define PERSISTENT_OPERATION_RESULT_OFFSET 1
+
+/**
+ * @brief Enum defining results for interacting with persistent storage
+ *
+ */
+enum persistent_operation_result
+{
+	persistent_operation_successful = 0,
+	persistent_operation_failed_to_erase = 1 << PERSISTENT_OPERATION_RESULT_OFFSET,
+	persistent_operation_failed_to_write = 2 << PERSISTENT_OPERATION_RESULT_OFFSET,
+};
+
+enum persistent_operation_error_reason
+{
+	persistent_operation_hardware_error = 0,
+	persistent_operation_value_error = 1,
+};
+
+typedef uint8_t persistent_operation_result_t;
+
+#define PERSISTENT_OPERATION_RESULT_MASK (0x3 << PERSISTENT_OPERATION_RESULT_OFFSET)
 
 template <typename T>
 T *read_detail(uint8_t *&args, uint8_t *end)
