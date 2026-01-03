@@ -1,6 +1,6 @@
 #include "robot_hardware.hpp"
 
-motor_hardware::motor_hardware()
+motor_hardware::motor_hardware() : communicationErrorMax(3)
 {
 }
 
@@ -385,7 +385,7 @@ motor_hardware::command_result motor_hardware::read_result(device_response &resp
 		return command_result::communication_error;
 	}
 
-	timeoutCount = 0;
+	communicationErrorCount = 0;
 	return command_result::good;
 }
 

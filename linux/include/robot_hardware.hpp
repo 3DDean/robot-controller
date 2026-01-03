@@ -1135,16 +1135,33 @@ struct motor_hardware
 	template <typename... T>
 	command_result execute_command(device_response &response, uint32_t commandID, T... args)
 	{
+		if (!is_good())
+		{
+			return command_result::fatal_communication_error;
+		}
+
 		if (command_result result = send_command_packet(commandID, args...); result != command_result::good)
 		{
+			if (communicationErrorCount++ < communicationErrorMax)
+			{
+				deviceHandle = usb_device_handle();
+				LOG_DATA("Device timed out");
+			}
+
 			return result;
 		}
 
 		if (command_result result = read_result(response, 200); result != command_result::good)
 		{
+			if (communicationErrorCount++ < communicationErrorMax)
+			{
+				deviceHandle = usb_device_handle();
+				LOG_DATA("Device timed out");
+			}
+
 			return result;
 		}
-
+		communicationErrorCount = 0;
 		if (response.command != commandID)
 		{
 			LOG_DATA("Command response mismatch. Sent %i, Received%i\n", commandID, response.command);
@@ -1186,6 +1203,8 @@ struct motor_hardware
 
 	// TODO implement other commands
 
-	uint32_t timeoutCount;
+	// Consecutive errors
+	uint32_t communicationErrorMax;
+	uint32_t communicationErrorCount;
 	usb_device_handle deviceHandle;
 };
