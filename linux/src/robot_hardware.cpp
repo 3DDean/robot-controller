@@ -172,7 +172,7 @@ motor_hardware::command_result motor_hardware::set_motor_motion_target(device_re
 	return send_motor_passthrough_command(
 		response,
 		motor,
-		set_motion_target_motor_control_command);
+		set_motion_target_motor_control_command, target);
 }
 
 motor_hardware::command_result motor_hardware::get_motor_error(device_response &response, uint8_t motor)
