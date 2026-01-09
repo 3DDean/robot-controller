@@ -306,6 +306,7 @@ typedef enum
 	torque_motor_control_motion_control_method = 0,
 	angle_motor_control_motion_control_method,
 	velocity_motor_control_motion_control_method,
+	open_loop_voltage_motor_control_motion_control_method = 3,
 } motor_control_motion_control_method_enum;
 
 typedef enum timeout_behavior_enum
@@ -335,4 +336,11 @@ enum motion_driver_state_enum
 	motion_driver_failure,
 };
 typedef uint8_t motion_driver_state_enum_t;
+
+typedef enum
+{
+	armed_motor_control_state = 0,
+	disarmed_motor_control_state,
+} motor_arm_state_enum;
+
 #endif
