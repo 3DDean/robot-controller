@@ -130,7 +130,7 @@ axis_details get_absolute_limits(int fd, uint32_t code, bool centerAlign)
 	{
 
 		float range = (float)(absinfo.maximum + absinfo.minimum);
-		float midPoint = centerAlign ?  (range / 2.0f) : 0.0f;
+		float midPoint = centerAlign ? (range / 2.0f) : 0.0f;
 
 		return axis_details{
 			.range = range,
@@ -138,7 +138,6 @@ axis_details get_absolute_limits(int fd, uint32_t code, bool centerAlign)
 		};
 	}
 }
-
 
 const char *const get_axis_name(gamepad_inputs axis)
 {
@@ -196,7 +195,6 @@ int open_controller()
 {
 	return open("/dev/input/by-id/usb-Sony_Interactive_Entertainment_Wireless_Controller-if03-event-joystick", O_RDONLY | O_NONBLOCK);
 	// return open("/dev/input/event13", O_RDONLY | O_NONBLOCK);
-
 }
 
 void get_gamepad_axis(int fd)
@@ -329,9 +327,9 @@ uint8_t actionHead;
 uint8_t actionTail;
 input_action actionBuffer[ACTION_BUFFER_SIZE];
 
-bool pop_action(input_action* action)
+bool pop_action(input_action *action)
 {
-	if(actionTail != actionHead)
+	if (actionTail != actionHead)
 	{
 		*action = actionBuffer[actionHead++ & ACTION_BUFFER_MASH];
 		return true;
