@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "gamepad.h"
+#include "log.hpp"
 #include <iostream>
 
 struct vec3

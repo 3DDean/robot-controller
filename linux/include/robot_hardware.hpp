@@ -1,6 +1,7 @@
 #pragma once
 #include "checksum.h"
 #include "libusb.hpp"
+#include "log.hpp"
 #include "robot_hardware/interface.h"
 #include <cassert>
 #include <cstring>
@@ -675,8 +676,6 @@ inline void get_motion_driver_command_response_string(uint32_t command, uint8_t 
 	}
 	std::cout << "\n";
 }
-
-#define LOG_DATA(...) printf(__VA_ARGS__);
 
 struct direct_motor_command_response
 {
