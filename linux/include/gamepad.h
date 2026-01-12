@@ -43,7 +43,7 @@ void configure_gamepad_axis(int fd, axis_mapping* mappings, uint32_t size);
 
 void configure_gamepad_buttons(int fd, button_mapping* mappings, uint32_t size);
 
-void poll_events(int fileDescriptor);
+int poll_events(int fileDescriptor);
 
 
 struct input_action

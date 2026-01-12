@@ -1170,8 +1170,20 @@ int main(void)
 		}
 		else
 		{
+			if (controllerID == -1)
+			{
+				controllerID = open_controller();
+				if (controllerID == -1)
+					std::this_thread::sleep_for(std::chrono::milliseconds(10));
+				continue;
+			}
 
-			poll_events(controllerID);
+			if (int result = poll_events(controllerID); result < 0)
+			{
+				LOG_DATA("Failed to poll input device\n")
+				controllerID = -1;
+				continue;
+			}
 
 			driver.process_event_inputs();
 		}

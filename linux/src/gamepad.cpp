@@ -7,7 +7,9 @@
 #include <cmath>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <log.hpp>
 #include <map>
+#include <poll.h>
 #include <robot_hardware.hpp>
 #include <stdint.h>
 #include <sys/ioctl.h> // For ioctl()
@@ -342,48 +344,99 @@ void push_action_to_buffer(input_action action)
 	actionBuffer[actionTail++ & ACTION_BUFFER_MASH] = action;
 }
 
-void poll_events(int fileDescriptor)
+int poll_events(int fileDescriptor)
 {
 	struct input_event events[64];
 
-	fd_set fds;
-	FD_ZERO(&fds);
-	FD_SET(fileDescriptor, &fds);
-	struct timeval timout;
-	timout.tv_sec = 0;
-	timout.tv_usec = 0;
-	bool any_changes = select(FD_SETSIZE, &fds, NULL, NULL, &timout) > 0;
-	if (any_changes)
-	{
-		int32_t r = read(fileDescriptor, events, sizeof(events));
-		if (r < (int32_t)sizeof(struct input_event))
-			return;
-		uint32_t num_events = (uint32_t)(r / sizeof(struct input_event));
-		for (uint32_t e = 0; e < num_events; ++e)
+	struct pollfd polledDescriptors[] =
 		{
-			struct input_event *ev = &events[e];
-			if (ev->type == EV_KEY)
 			{
+				.fd = fileDescriptor,
+				.events = POLLIN | POLLPRI,
+				.revents = 0,
+			}};
 
-				// TM_LOG("key: %s value: %d\n", gamepad_button_names[ev->code - BTN_GAMEPAD], ev->value);
-				// uint64_t tmid = button_map[ev->code - BTN_GAMEPAD];
-				// tm_input_event_t btn_ev = {
-				// 	.time = tm_os_api->time->now().opaque,
-				// 	.source = &linux_gamepad_input_source,
-				// 	.controller_id = gamepad->index,
-				// 	.item_id = tmid,
-				// 	.type = TM_INPUT_EVENT_TYPE_DATA_CHANGE,
-				// 	.data.f.x = (float)ev->value,
-				// };
-				// gamepad_events[gamepad_events_n % LINUX_GAMEPAD_BUFFER_SIZE] = btn_ev;
-			}
-			else if (ev->type == EV_ABS)
+	const nfds_t fileDescriptorCount = sizeof(polledDescriptors) / sizeof(struct pollfd);
+
+	int pollResult = poll(polledDescriptors, fileDescriptorCount, 0);
+	if (pollResult < 0)
+	{
+		perror("Failed to poll input file");
+		return -1;
+	}
+
+	if (pollResult == 0)
+		return 0;
+
+	// Poll errors
+	if ((polledDescriptors[0].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0)
+	{
+		if ((polledDescriptors[0].revents & POLLERR) != 0)
+		{
+			LOG_DATA("Poll error\n");
+		}
+
+		if ((polledDescriptors[0].revents & POLLHUP) != 0)
+		{
+			LOG_DATA("Stream socket connection closed\n");
+		}
+
+		if ((polledDescriptors[0].revents & POLLNVAL) != 0)
+		{
+			LOG_DATA("Invalid poll request\n");
+		}
+
+		int result = close(fileDescriptor);
+		if (result == -1)
+		{
+			perror("Failed to close controller file descriptor");
+		}
+		return -1;
+	}
+
+	int32_t bytesRead = read(fileDescriptor, events, sizeof(events));
+	if (bytesRead == -1)
+	{
+		int errorNumber = errno;
+
+		perror("Failed to read controller file descriptor");
+		std::cout << "Error number: " << errorNumber << "\n";
+
+		int result = close(fileDescriptor);
+		if (result == -1)
+		{
+			perror("Failed to close controller file descriptor");
+		}
+		return -1;
+	}
+
+	uint32_t eventCount = (uint32_t)(bytesRead / sizeof(struct input_event));
+
+	for (uint32_t eventIndex = 0; eventIndex < eventCount; eventIndex++)
+	{
+		struct input_event *event = &events[eventIndex];
+
+		if (event->type == EV_KEY)
+		{
+			// TM_LOG("key: %s value: %d\n", gamepad_button_names[ev->code - BTN_GAMEPAD], ev->value);
+			// uint64_t tmid = button_map[ev->code - BTN_GAMEPAD];
+			// tm_input_event_t btn_ev = {
+			// 	.time = tm_os_api->time->now().opaque,
+			// 	.source = &linux_gamepad_input_source,
+			// 	.controller_id = gamepad->index,
+			// 	.item_id = tmid,
+			// 	.type = TM_INPUT_EVENT_TYPE_DATA_CHANGE,
+			// 	.data.f.x = (float)ev->value,
+			// };
+			// gamepad_events[gamepad_events_n % LINUX_GAMEPAD_BUFFER_SIZE] = btn_ev;
+		}
+		else if (event->type == EV_ABS)
+		{
+			if (auto &&actionMapping = axisInfo.find(event->code); actionMapping != axisInfo.end())
 			{
-				if (auto &&actionMapping = axisInfo.find(ev->code); actionMapping != axisInfo.end())
-				{
-					push_action_to_buffer(actionMapping->second(ev->value));
-				}
+				push_action_to_buffer(actionMapping->second(event->value));
 			}
 		}
 	}
+	return 0;
 }
