@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-#include <iostream>
 #include "gamepad.h"
+#include <iostream>
 
 struct vec3
 {
@@ -1000,7 +1000,6 @@ void test_robot_passthrough(robot_controller &robot)
 	robot.disable_direct_motor_commands();
 }
 
-
 enum input_actions
 {
 	set_forward_direction,
@@ -1117,15 +1116,15 @@ struct robot_driver
 				lastCommand = std::chrono::system_clock::now() + std::chrono::milliseconds(100);
 			}
 		}
-		if(lastCommand < std::chrono::system_clock::now())
+		if (lastCommand < std::chrono::system_clock::now())
 		{
-			
-			if(robot.keep_motion_alive())
+
+			if (robot.keep_motion_alive())
 			{
 				lastCommand = std::chrono::system_clock::now() + std::chrono::milliseconds(100);
 			}
 		}
-		
+
 		std::this_thread::sleep_for(std::chrono::milliseconds(1000 / 20));
 	}
 };
