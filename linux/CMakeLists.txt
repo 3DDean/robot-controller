@@ -15,4 +15,5 @@ add_executable(hardware_controller_linux_driver ${SOURCE_FILES})
 
 target_include_directories(hardware_controller_linux_driver PRIVATE include	../include_public)
 
+set_property(TARGET hardware_controller_linux_driver PROPERTY CXX_STANDARD 20)
 target_link_libraries(hardware_controller_linux_driver usb-1.0)
