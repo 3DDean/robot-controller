@@ -141,7 +141,7 @@ input_device::input_device(int fileDescriptor, std::vector<input_map> &inputMap)
 			else if (input.type == EV_ABS)
 			{
 				axis_details details =
-					get_absolute_limits(fileDescriptor, input.code, false);
+					get_absolute_limits(fileDescriptor, input.code, action.centerAlign);
 
 				if (details.range)
 				{
