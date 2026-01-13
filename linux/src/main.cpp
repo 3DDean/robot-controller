@@ -1134,15 +1134,15 @@ struct robot_driver
 
 int main(void)
 {
-	int controllerID = open_controller();
-
-	axis_mapping movementMapping[] =
+	// int controllerID = open_controller();
+	std::array<input_map, 3> inputMap =
 		{
-			{thumb_right_axis_y, set_forward_direction, true},
-			{thumb_right_axis_x, set_rotational_direction, true},
-			{trigger_right_button, set_throttle, false}};
+			input_map{thumb_right_axis_y, set_forward_direction, true},
+			input_map{thumb_right_axis_x, set_rotational_direction, true},
+			input_map{trigger_right_button, set_throttle, false}};
 
-	configure_gamepad_axis(controllerID, movementMapping, sizeof(movementMapping) / sizeof(axis_mapping));
+	input_device_finder inputFinder(inputMap);
+	input_device inputDevice;
 
 	usb_library usbLibrary; // Initialize the library
 	usb_context usbContext = usbLibrary.get_context();
@@ -1170,18 +1170,19 @@ int main(void)
 		}
 		else
 		{
-			if (controllerID == -1)
+			if (!inputDevice.is_good())
 			{
-				controllerID = open_controller();
-				if (controllerID == -1)
+				inputDevice = inputFinder.search_directory();
+
+				if (!inputDevice.is_good())
 					std::this_thread::sleep_for(std::chrono::milliseconds(10));
 				continue;
 			}
 
-			if (int result = poll_events(controllerID); result < 0)
+			inputDevice.poll_events();
+			if (!inputDevice.is_good())
 			{
 				LOG_DATA("Failed to poll input device\n")
-				controllerID = -1;
 				continue;
 			}
 
