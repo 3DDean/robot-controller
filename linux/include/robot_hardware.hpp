@@ -845,9 +845,9 @@ struct motor_hardware
 
 	/**
 	 * @brief Send a do nothing command so the motion driver doesn't timeout
-	 * 
-	 * @param response 
-	 * @return command_result 
+	 *
+	 * @param response
+	 * @return command_result
 	 */
 	command_result keep_motion_alive(device_response &response);
 
