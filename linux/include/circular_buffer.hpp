@@ -19,16 +19,16 @@ struct circular_buffer
 
 	void push(T element)
 	{
-		storage[head & mask] = element;
-		++head;
+		storage[tail & mask] = element;
+		++tail;
 	}
 
 	bool pop(T &element)
 	{
 		if (head == tail)
 			return false;
-		storage[head & mask] = element;
-		++tail;
+		element = storage[head & mask];
+		++head;
 		return true;
 	}
 
