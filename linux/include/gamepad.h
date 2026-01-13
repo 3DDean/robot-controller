@@ -1,5 +1,6 @@
 #pragma once
 #include "bitfeild.hpp"
+#include "circular_buffer.hpp"
 #include "log.hpp"
 #include <cstdint>
 #include <functional>
@@ -155,6 +156,11 @@ struct input_device
 	bool is_good();
 	int poll_events();
 
+	bool pop_action(input_action &action)
+	{
+		return buffer.pop(action);
+	}
+
   private:
 	int check_for_events();
 
@@ -164,6 +170,7 @@ struct input_device
 
 	std::unordered_map<linux_input, uint32_t> buttonMap;
 	std::unordered_map<linux_input, axis_details> axisMap;
+	circular_buffer<input_action> buffer;
 };
 
 struct input_device_finder

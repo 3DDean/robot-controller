@@ -109,27 +109,6 @@ int get_native_input_code(gamepad_input input, linux_input &native)
 
 // https://ruby0x1.github.io/machinery_blog_archive/post/gamepad-implementation-on-linux/index.html
 
-#define ACTION_BUFFER_SIZE 8
-#define ACTION_BUFFER_MASH (ACTION_BUFFER_SIZE - 1)
-uint8_t actionHead;
-uint8_t actionTail;
-input_action actionBuffer[ACTION_BUFFER_SIZE];
-
-bool pop_action(input_action *action)
-{
-	if (actionTail != actionHead)
-	{
-		*action = actionBuffer[actionHead++ & ACTION_BUFFER_MASH];
-		return true;
-	}
-	return false;
-}
-
-void push_action_to_buffer(input_action action)
-{
-	actionBuffer[actionTail++ & ACTION_BUFFER_MASH] = action;
-}
-
 input_device::input_device()
 	: fileDescriptor(-1),
 	  buttonMap(),
@@ -140,7 +119,8 @@ input_device::input_device()
 input_device::input_device(int fileDescriptor, std::vector<input_map> &inputMap)
 	: fileDescriptor(fileDescriptor),
 	  buttonMap(),
-	  axisMap()
+	  axisMap(),
+	  buffer(5)
 {
 	for (auto &&action : inputMap)
 	{
@@ -362,7 +342,7 @@ int input_device::poll_events()
 		{
 			if (auto &&actionMapping = axisMap.find(linux_input(EV_ABS, event->code)); actionMapping != axisMap.end())
 			{
-				push_action_to_buffer(actionMapping->second(event->value));
+				buffer.push(actionMapping->second(event->value));
 			}
 		}
 	}

@@ -1053,13 +1053,14 @@ struct robot_driver
 	float rotationalDirection;
 	float throttle;
 	float throttleMax;
-	void process_event_inputs()
+
+	void process_event_inputs(input_device& device)
 	{
 		input_action event;
 
 		bool updatedVelocity = false;
 
-		while (pop_action(&event))
+		while (device.pop_action(event))
 		{
 			switch (event.id)
 			{
@@ -1185,7 +1186,7 @@ int main(void)
 				continue;
 			}
 
-			driver.process_event_inputs();
+			driver.process_event_inputs(inputDevice);
 		}
 	}
 
