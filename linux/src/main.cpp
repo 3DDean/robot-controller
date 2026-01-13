@@ -1134,7 +1134,6 @@ struct robot_driver
 
 int main(void)
 {
-	// int controllerID = open_controller();
 	std::array<input_map, 3> inputMap =
 		{
 			input_map{thumb_right_axis_y, set_forward_direction, true},

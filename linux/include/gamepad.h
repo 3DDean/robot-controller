@@ -145,19 +145,6 @@ struct axis_details
 			.axisValue = ((float)value - midpoint) / range};
 	}
 };
-
-struct action_map
-{
-	action_map()
-	{
-	}
-
-  private:
-	enum class input_type
-	{
-	};
-};
-
 bool pop_action(input_action *action);
 
 struct input_device
