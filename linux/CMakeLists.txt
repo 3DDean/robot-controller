@@ -7,6 +7,7 @@ set(SOURCE_FILES
 	checksum.cpp
 	robot_hardware.cpp
 	gamepad.cpp
+	robot_controller.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
