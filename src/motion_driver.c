@@ -74,7 +74,12 @@ int motion_driver_start_motor_initialization(motion_driver_t *driver, uint8_t fo
 	return driver->start_motor_initialization(driver->driverPrivate, force);
 }
 
-motion_driver_state_enum_t motion_driver_get_state(motion_driver_t *driver)
+motion_driver_state_t *motion_driver_get_mutable_state(motion_driver_t *driver)
+{
+	return driver->get_state(driver->driverPrivate);
+}
+
+const motion_driver_state_t *motion_driver_get_state(motion_driver_t *driver)
 {
 	return driver->get_state(driver->driverPrivate);
 }
@@ -224,8 +229,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 
 	case GET_MOTION_DRIVER_STATE: {
-		motion_driver_state_enum_t driverState = motion_driver_get_state(driver);
-		command_result_copy_args(resultBuffer, &driverState, sizeof(driverState));
+		command_result_copy_args(resultBuffer, &driverState, sizeof(motion_driver_state_t));
 
 		resultBuffer->state = command_ok;
 		break;

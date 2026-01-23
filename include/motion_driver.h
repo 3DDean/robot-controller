@@ -9,33 +9,6 @@
 #include <stdint.h>
 
 typedef uint8_t motion_driver_parameter_t;
-typedef uint8_t motion_driver_disarm_reason_t;
-
-enum motion_diver_armed_enum
-{
-	armed_motion_driver,
-	disarmed_motion_driver,
-};
-
-typedef uint8_t motion_driver_armed_t;
-
-enum motion_driver_disarm_reason_enum
-{
-	motion_driver_not_disarmed = 0,
-	command_issued_motion_driver_disarm,
-
-	motor_error_motion_driver_disarm_,
-	communication_timeout_motion_driver_disarm,
-	configuration_change_motion_driver_disarmed,
-	low_voltage_motion_driver_disarm,
-	heartbeat_failure_motion_driver_disarm,
-
-	command_error_motor_disarm,
-	motor_disarm_command_failed_motion_disarm,
-	motor_communication_initialization_motion_disarm,
-};
-
-typedef uint8_t motion_driver_disarm_reason_t;
 
 // TODO move into robot_hardware/interface.h
 struct set_orientation_parameters_packed
@@ -44,8 +17,6 @@ struct set_orientation_parameters_packed
 	vec3f_t rotationalPosition;
 };
 
-typedef struct set_orientation_parameters_packed orientation_target_t;
-
 struct motion_driver_capabilities
 {
 	uint8_t hasOrientationControl;
@@ -53,8 +24,6 @@ struct motion_driver_capabilities
 };
 
 typedef struct motion_driver_capabilities motion_driver_capabilities_t;
-
-typedef uint8_t motion_driver_state_enum_t;
 
 struct motion_driver
 {
@@ -80,7 +49,7 @@ struct motion_driver
 	int (*start_motor_initialization)(void *, uint8_t doForce);
 
 	// TODO figure out how to notify host system that motor is ready and armed
-	motion_driver_state_enum_t (*get_state)(void *);
+	motion_driver_state_t* (*get_state)(void *);
 
 	command_timeout_config_t *(*get_command_timeout_config)(void *);
 	motor_heartbeat_config_t *(*get_motor_heartbeat_config)(void *);
@@ -126,7 +95,7 @@ int motion_driver_set_parameter(motion_driver_t *driver, motion_driver_parameter
 int motion_driver_get_capabilities(motion_driver_t *driver, motion_driver_capabilities_t *capabilities);
 
 int motion_driver_start_motor_initialization(motion_driver_t *driver, uint8_t force);
-motion_driver_state_enum_t motion_driver_get_state(motion_driver_t *driver);
+const motion_driver_state_t* motion_driver_get_state(motion_driver_t *driver);
 uint32_t motion_driver_get_error(motion_driver_t *driver, command_result_buffer_t *error, uint32_t maxErrorSize);
 int motion_driver_clear_error(motion_driver_t *driver);
 

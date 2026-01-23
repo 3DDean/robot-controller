@@ -183,6 +183,54 @@ struct incorrect_packet_size_details
 
 typedef struct incorrect_packet_size_details incorrect_packet_size_details_t;
 
+typedef struct controller_state controller_state_t;
+
+enum motion_diver_armed_enum
+{
+	armed_motion_driver,
+	disarmed_motion_driver,
+};
+
+typedef uint8_t motion_driver_armed_t;
+
+enum motion_driver_disarm_reason_enum
+{
+	motion_driver_not_disarmed = 0,
+	command_issued_motion_driver_disarm,
+
+	motor_error_motion_driver_disarm_,
+	communication_timeout_motion_driver_disarm,
+	configuration_change_motion_driver_disarmed,
+	low_voltage_motion_driver_disarm,
+	heartbeat_failure_motion_driver_disarm,
+
+	command_error_motor_disarm,
+	motor_disarm_command_failed_motion_disarm,
+	motor_communication_initialization_motion_disarm,
+};
+
+typedef uint8_t motion_driver_disarm_reason_t;
+
+enum motion_driver_state_enum
+{
+	motion_driver_awaiting_initializing,
+	motion_driver_initializing,
+	motion_driver_ready,
+	motion_driver_failure,
+	motion_driver_motor_timeout,
+};
+typedef uint8_t motion_driver_state_enum_t;
+
+struct motion_driver_state
+{
+	motion_driver_armed_t isArmed : 1;
+	motion_driver_disarm_reason_t disarmReason : 7;
+
+	motion_driver_state_enum_t state;
+};
+
+typedef struct motion_driver_state motion_driver_state_t;
+
 #pragma pack()
 
 #define COMMAND_NAMESPACE_MASK	 0xE0
@@ -327,14 +375,6 @@ enum motion_driver_errors
 {
 	invalid_motor_identifier,
 };
-
-enum motion_driver_state_enum
-{
-	motion_driver_initializing,
-	motion_driver_ready,
-	motion_driver_failure,
-};
-typedef uint8_t motion_driver_state_enum_t;
 
 typedef enum
 {
