@@ -1,0 +1,37 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "source ros2",
+			"type": "shell",
+			"command": "source /opt/ros/humble/setup.bash",
+			"problemMatcher": []
+		},
+		{
+			"type": "shell",
+			"label": "build ros2 package",
+			// "isBuildCommand": true,
+			"command":["${workspaceFolder}/ros2_build.bash"],
+			"presentation": {
+				"echo": true,
+				"reveal": "always",
+				"focus": false,
+				"panel": "shared",
+				"showReuseMessage": true,
+				"clear": false
+			},
+			
+			"dependsOn":["source ros2"]
+
+		},
+		{
+			"label": "run robot controller service",
+			"type": "shell",
+			"command": "${workspaceFolder}/ros2_run.bash",
+			"problemMatcher": [],
+			"dependsOn":[
+				"source ros2",]
+		}
+	
+	]
+}
