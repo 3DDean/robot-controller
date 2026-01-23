@@ -48,7 +48,9 @@ struct differential_driver
 	motor_group_t motorGroup;
 	motor_driver_t motors[2];
 
-	uint8_t motorGroupCmdBuffer[MOTOR_GROUP_COMMAND_SIZE(2) * MOTOR_GROUP_COMMAND_FIFO_SIZE];
+	uint8_t motorGroupCmdBuffer[
+		MOTOR_GROUP_COMMAND_SIZE(DIFFERENTIAL_MOTOR_COUNT)
+		 * MOTOR_GROUP_COMMAND_FIFO_SIZE];
 
 	uint8_t errorSize;
 	command_result_buffer_t *motorInitializationError;

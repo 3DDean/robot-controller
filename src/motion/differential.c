@@ -307,7 +307,7 @@ int differential_driver_set_velocity_target(void *ptr, velocity_target_t paramet
 	// https://github.com/ROBOTIS-GIT/OpenCR/blob/master/arduino/opencr_arduino/opencr/libraries/turtlebot3/src/turtlebot3/turtlebot3_motor_driver.cpp
 	float rotationalAdjustment = rotationalVelocity * (differentialDriver.wheelSeparation / 2);
 
-	float velocities[2] = {
+	float velocities[DIFFERENTIAL_MOTOR_COUNT] = {
 		(linearVelocity - rotationalAdjustment) / differentialDriver.wheelCircumference,
 		-(linearVelocity + rotationalAdjustment) / differentialDriver.wheelCircumference};
 
@@ -398,7 +398,7 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 	differentialDriver.velocityTarget = velocityTarget;
 	differentialDriver.motionState.state = motion_driver_initializing;
 
-	motor_init_parameters_t motorInitParams[2] =
+	motor_init_parameters_t motorInitParams[DIFFERENTIAL_MOTOR_COUNT] =
 		{
 			{
 				.uartInstance = get_uart_instance(0),
@@ -411,7 +411,7 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 		};
 
 	motor_group_init(&differentialDriver.motorGroup,
-					 motorInitParams, 2,
+					 motorInitParams, DIFFERENTIAL_MOTOR_COUNT,
 					 differentialDriver.motorGroupCmdBuffer,
 					 MOTOR_GROUP_COMMAND_SIZE(2) * 2,
 					 differential_driver_heartbeat_failure_callback,
