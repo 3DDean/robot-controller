@@ -9,6 +9,7 @@
 #include <iostream>
 #include <packed_utils.hpp>
 #include <sstream>
+#include "robot_command.hpp"
 
 // TODO add processing for motor persistent operations result
 // TODO add enums for motors low pass filter
@@ -676,51 +677,6 @@ inline void get_motion_driver_command_response_string(uint32_t command, uint8_t 
 	}
 	std::cout << "\n";
 }
-
-struct direct_motor_command_response
-{
-	uint8_t motor;
-
-	uint8_t command;
-	uint8_t state;
-	uint8_t ArgSize;
-	uint8_t args[];
-};
-struct device_response
-{
-	uint8_t command;
-	uint8_t state;
-	uint8_t argSize;
-	uint8_t args[64 - 3];
-
-	template <typename T>
-	bool read_args(T &arg)
-	{
-		if (argSize != sizeof(T))
-		{
-			LOG_DATA("Incorrect arg size, Received %i, Expected %i", argSize, (uint32_t)sizeof(T))
-			return false;
-		}
-		arg = *(T *)args;
-		return true;
-	}
-
-	template <typename T>
-	bool read_motor_args(T &arg)
-	{
-		const uint32_t totalSize = sizeof(T) + sizeof(direct_motor_command_response);
-		if (argSize != totalSize)
-		{
-			LOG_DATA("Incorrect arg size for direct command, Received %i, Expected %i", argSize, (uint32_t)totalSize)
-			return false;
-		}
-
-		direct_motor_command_response *directResponse = (direct_motor_command_response *)args;
-
-		arg = *(T *)directResponse->args;
-		return true;
-	}
-};
 
 /**
  * @brief Manages motor hardware
