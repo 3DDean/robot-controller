@@ -2,6 +2,7 @@
 #include "motion_driver.h"
 #include "motor_driver.h"
 
+#include "hardware/powman.h"
 #include "robot_hardware/interface.h"
 #include <assert.h>
 #include <string.h>
@@ -28,7 +29,9 @@ int motors_velocity_equals_zero()
 }
 
 void differential_driver_motor_group_callback(motor_group_command_result_t *result, void *userArgs);
-void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData);
+
+void differential_driver_motor_event_callback(motor_driver_t *driver, motor_event_enum event, void *userData);
+
 // Forward declare disarm so that arm motor callback can attempt to disarm motor
 int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmedReason, command_callback_data_t *callbackData);
 
@@ -413,8 +416,8 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 	motor_group_init(&differentialDriver.motorGroup,
 					 motorInitParams, DIFFERENTIAL_MOTOR_COUNT,
 					 differentialDriver.motorGroupCmdBuffer,
-					 MOTOR_GROUP_COMMAND_SIZE(2) * 2,
-					 differential_driver_heartbeat_failure_callback,
+					 sizeof(differentialDriver.motorGroupCmdBuffer),
+					 differential_driver_motor_event_callback,
 					 NULL);
 
 	if (argSize == sizeof(differential_driver_config_t))
@@ -458,10 +461,40 @@ void differential_driver_motor_group_callback(motor_group_command_result_t *resu
 	}
 }
 
-void differential_driver_heartbeat_failure_callback(motor_driver_t *driver, void *userData)
+// uint32_t connectionLostCount;
+uint64_t timeoutStartTime;
+void differential_driver_motor_event_callback(motor_driver_t *driver, motor_event_enum event, void *userData)
 {
-	int result = differential_driver_disarm(NULL, heartbeat_failure_motion_driver_disarm, NULL);
-	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
+	uint64_t currentTime = powman_timer_get_ms();
+
+	uint64_t timeDifference = currentTime - timeoutStartTime;
+
+	// The way you do this is with stuff and things
+	switch (event)
+	{
+	case motor_arm_lock_active:
+		differential_driver_initialize_motors();
+		break;
+	case connection_established_event:
+		differentialDriver.motionState.state = motion_driver_awaiting_initializing;
+		// motor_group_set_heartbeat_period(&differentialDriver.motorGroup, 100, 3);
+		break;
+	case connection_lost_event:
+		differential_driver_disarm(NULL, heartbeat_failure_motion_driver_disarm, NULL);
+		// motor_group_set_heartbeat_period(&differentialDriver.motorGroup, 100, 2);
+		differentialDriver.motionState.state = motion_driver_motor_timeout;
+		break;
+	case connection_lost_repeat_event:
+		// if (timeDifference > 500)
+		// {
+		// 	motor_group_set_heartbeat_period(&differentialDriver.motorGroup, 250, 1);
+		// }
+		// else if (timeDifference > 2000)
+		// {
+		// 	motor_group_set_heartbeat_period(&differentialDriver.motorGroup, 500, 1);
+		// }
+		break;
+	}
 }
 
 int differential_driver_run_task(void *driver)
@@ -475,7 +508,8 @@ uint32_t differential_driver_get_error(void *driver, command_result_buffer_t *er
 {
 	if (differentialDriver.motorInitializationError)
 	{
-		uint32_t errorSize = differentialDriver.motorInitializationError->argSize + sizeof(command_result_buffer_t) + 2;
+		// Add DIFFERENTIAL_MOTOR_COUNT because motor status is tacked on at the end
+		uint32_t errorSize = differentialDriver.motorInitializationError->argSize + sizeof(command_result_buffer_t) + DIFFERENTIAL_MOTOR_COUNT;
 
 		memcpy(error, differentialDriver.motorInitializationError, errorSize);
 		return errorSize;

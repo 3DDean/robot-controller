@@ -15,7 +15,17 @@
 
 typedef struct motor_driver motor_driver_t;
 
-typedef void (*heartbeat_failure_callback)(motor_driver_t *, void *userData);
+enum motor_event
+{
+	motor_arm_lock_active,
+	connection_established_event,
+	connection_lost_event,
+	connection_lost_repeat_event,
+};
+
+typedef enum motor_event motor_event_enum;
+
+typedef void (*motor_event_callback_t)(motor_driver_t *, motor_event_enum, void *userData);
 
 // TODO motor init function
 struct motor_heartbeat_config
@@ -29,8 +39,6 @@ struct motor_heartbeat_config
 	// How long to wait before marking declaring a timeout
 	uint16_t timeoutMS;
 
-	heartbeat_failure_callback heartbeatFailureCallback;
-	void *heartbeatFailureUserData;
 };
 
 typedef struct motor_heartbeat_config motor_heartbeat_config_t;
@@ -131,6 +139,9 @@ typedef struct motor_driver
 
 	float setPoint;
 	float setPointChange;
+
+	motor_event_callback_t eventCallback;
+	void *eventUserData;
 } motor_driver_t;
 
 void motor_communication_task(motor_driver_t *motor);
@@ -144,7 +155,12 @@ struct motor_init_parameters
 typedef struct motor_init_parameters motor_init_parameters_t;
 
 // TODO implement and replace with communication driver
-void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig, command_timeout_config_t *timeoutConfig);
+void init_motor(motor_driver_t *driver,
+	motor_init_parameters_t *parameters,
+	motor_heartbeat_config_t *heartbeatConfig,
+	command_timeout_config_t *timeoutConfig,
+	motor_event_callback_t eventCallback,
+	void *eventUserData);
 
 void queue_motor_command(motor_driver_t *driver, uint8_t *buffer, uint64_t timeout, motor_command_callback_func callback, void *userPtr, uint32_t userData);
 void write_packet(uint8_t *buffer, uint8_t commandID, const void *const data, uint8_t size);

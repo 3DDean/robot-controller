@@ -10,7 +10,13 @@
 #include <stdint.h>
 #include <string.h>
 
-void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters, uint32_t motorCount, uint8_t *commandBuffer, uint32_t cmdBuffSize, heartbeat_failure_callback heartbeatFailureCallback, void *heartbeatFailureUsrPtr)
+void motor_group_init(motor_group_t *group,
+	motor_init_parameters_t *parameters,
+	uint32_t motorCount,
+	uint8_t *commandBuffer,
+	uint32_t cmdBuffSize,
+	motor_event_callback_t motorEventCallback,
+	void *motorEventUserArgs)
 {
 	assert(motorCount);
 	assert(commandBuffer);
@@ -18,7 +24,7 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 	group->count = motorCount;
 
 	const uint32_t commandBufferSize = MOTOR_GROUP_COMMAND_SIZE(motorCount);
-	const uint32_t requiredSize = commandBufferSize * motorCount;
+	const uint32_t requiredSize = commandBufferSize * MOTOR_GROUP_COMMAND_FIFO_SIZE;
 	assert(requiredSize == cmdBuffSize);
 
 	group->heartbeatConfig = (motor_heartbeat_config_t){
@@ -26,8 +32,6 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 		.retries = 3,
 		.periodMS = 100,
 		.timeoutMS = 20,
-		.heartbeatFailureCallback = heartbeatFailureCallback,
-		.heartbeatFailureUserData = heartbeatFailureUsrPtr,
 	};
 
 	group->timeoutConfig = (command_timeout_config_t){
@@ -44,7 +48,13 @@ void motor_group_init(motor_group_t *group, motor_init_parameters_t *parameters,
 
 	for (int i = 0; i < motorCount; i++)
 	{
-		init_motor(&group->motors[i], &parameters[i], &group->heartbeatConfig, &group->timeoutConfig);
+		init_motor(
+			&group->motors[i],
+			&parameters[i],
+			&group->heartbeatConfig,
+			&group->timeoutConfig,
+			motorEventCallback,
+			motorEventUserArgs);
 	}
 
 	group->commandFIFO.head = 0;

@@ -212,7 +212,12 @@ const uart_driver_t uartDriverMotorDriver =
 		.addressMatchCallback = uart_address_match_motor_driver_callback,
 		.receptionError = uart_reception_error_motor_driver_callback};
 
-void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, motor_heartbeat_config_t *heartbeatConfig, command_timeout_config_t *timeoutConfig)
+void init_motor(motor_driver_t *driver,
+				motor_init_parameters_t *parameters,
+				motor_heartbeat_config_t *heartbeatConfig,
+				command_timeout_config_t *timeoutConfig,
+				motor_event_callback_t eventCallback,
+				void *eventUserData)
 {
 	// TODO init communication protocol
 	driver->uartInstance = parameters->uartInstance;
@@ -223,12 +228,19 @@ void init_motor(motor_driver_t *driver, motor_init_parameters_t *parameters, mot
 	driver->retryCount = 0;
 	driver->heartbeatConfig = heartbeatConfig;
 	driver->timeoutConfig = timeoutConfig;
+	driver->eventCallback = eventCallback;
+	driver->eventUserData = eventUserData;
 
 	init_motor_dma_transmission_channel(driver);
 	init_motor_dma_reception_channel(driver, parameters->receivingBuffer);
 
 	uart_set_driver(parameters->uartInstance, &uartDriverMotorDriver, driver);
 	uart_enable_address_match(driver->uartInstance);
+}
+
+void motor_event_callback(motor_driver_t *motor, motor_event_enum event)
+{
+	motor->eventCallback(motor, event, motor->eventUserData);
 }
 
 void motor_heartbeat_callback(command_result_buffer_t *commandState, uint32_t size, void *userPtr, uint32_t userData)
@@ -247,15 +259,26 @@ void motor_heartbeat_callback(command_result_buffer_t *commandState, uint32_t si
 		motor->motorState.current = motorState->current;
 		motor->motorState.voltage = motorState->voltage;
 		motor->motorState.odometry = motorState->odometry;
-		motor->failedHeartbeats = 0;
+
+		if (motor->failedHeartbeats != 0)
+		{
+			motor->failedHeartbeats = 0;
+		}
+
+		// Motor has restarted and needs to be reinitialized
+		if (motor->motorState.disarmReason == 0)
+		{
+			motor_event_callback(motor, motor_arm_lock_active);
+		}
 	}
 	else
 	{
-		motor->failedHeartbeats++;
-
-		if (motor->failedHeartbeats > motor->heartbeatConfig->retries)
+		++motor->failedHeartbeats;
+		// Might not be the worst idea to track
+		if (motor->failedHeartbeats % motor->heartbeatConfig->retries == 0)
 		{
-			motor->heartbeatConfig->heartbeatFailureCallback(motor, motor->heartbeatConfig->heartbeatFailureUserData);
+			const motor_event_enum timeoutEvent = (motor->failedHeartbeats == motor->heartbeatConfig->retries) ? connection_lost_event : connection_lost_repeat_event;
+			motor_event_callback(motor, timeoutEvent);
 		}
 	}
 

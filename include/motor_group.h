@@ -55,7 +55,7 @@ struct motor_group
 
 // Could also have a command for send packets where user send an array of packets
 
-void motor_group_init(motor_group_t *group, motor_init_parameters_t *motors, uint32_t motorCount, uint8_t *commandBuffer, uint32_t cmdBuffSize, heartbeat_failure_callback heartbeatFailureCallback, void *heartbeatFailureUsrPtr);
+void motor_group_init(motor_group_t *group, motor_init_parameters_t *motors, uint32_t motorCount, uint8_t *commandBuffer, uint32_t cmdBuffSize, motor_event_callback_t motorEventCallback, void *motorEventUserArgs);
 
 int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const uint8_t *const args, uint32_t argSize, motor_group_command_callback callback, void *userArgs);
 
