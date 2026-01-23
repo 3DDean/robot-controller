@@ -43,7 +43,7 @@ void parse_command_error(const char *const str, motor_hardware::command_result r
 			{
 				uint8_t motorResult = response.args[i];
 
-				std::cout << "\tMotor " << i << ": " << get_response_state_string(motorResult) << ", ";
+				std::cout << "\tMotor " << i << ": " << get_robot_response_state_string(motorResult) << ", ";
 
 				get_motor_result_details(0, response.args[i], argsDetails, end);
 				std::cout << "\n";
@@ -51,7 +51,7 @@ void parse_command_error(const char *const str, motor_hardware::command_result r
 		}
 		else
 		{
-			LOG_DATA(" %s", get_response_state_string(response.state));
+			LOG_DATA(" %s", get_robot_response_state_string(response.state));
 		}
 		break;
 	}
@@ -66,7 +66,7 @@ void parse_command_error(const char *const str, motor_hardware::command_result r
 		}
 		else
 		{
-			LOG_DATA(" on motor %i,%s", direct->motor, get_response_state_string(direct->state));
+			LOG_DATA(" on motor %i,%s", direct->motor, get_robot_response_state_string(direct->state));
 		}
 		break;
 	}

@@ -13,6 +13,7 @@ set(SOURCE_FILES
 	robot_hardware.cpp
 	gamepad.cpp
 	robot_controller.cpp
+	interfaces/pico_robot_controller.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
