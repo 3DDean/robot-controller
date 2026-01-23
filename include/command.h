@@ -40,6 +40,13 @@ typedef struct command_callback_data command_callback_data_t;
 void init_command_callback_slots();
 
 /**
+ * @brief Attempt to reserve a command callback
+ * 
+ * @return command_callback_data_t* 
+ */
+command_callback_data_t *reserve_callback_slot();
+
+/**
  * @brief Allocate data for helping with a command callback, also reserves a result buffer
  *
  * @param callbackSlot Returns the callback slot to be reserved
