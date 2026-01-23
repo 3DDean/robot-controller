@@ -189,40 +189,7 @@ void primary_system_interface_task()
 		void *userData = NULL;
 		commandNamespace = GET_COMMAND_NAMESPACE(header->identifier);
 
-		switch (header->identifier)
-		{
-		case ENABLE_MOTOR_COMMAND_PASSTHROUGH:
-			motorPassThroughEnabled = 1;
-			motion_driver_disarm(motionDriver, communication_timeout_motion_driver_disarm, NULL);
-			submit_primary_system_buffer(ENABLE_MOTOR_COMMAND_PASSTHROUGH, command_ok);
-			break;
-		case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
-			motorPassThroughEnabled = 0;
-			submit_primary_system_buffer(DISABLE_MOTOR_COMMAND_PASSTHROUGH, command_ok);
-			break;
-		case MOTOR_PASSTHROUGH_COMMAND:
-			if (motorPassThroughEnabled == 1)
-			{
-				result = motion_driver_motor_command_passthrough(motionDriver, &itt, process_externally_issued_motor_command2, NULL);
-			}
-			else
-			{
-				result = command_failed_incorrect_passthrough_mode;
-				submit_primary_system_buffer(MOTOR_PASSTHROUGH_COMMAND, result);
-			}
-			break;
-		default:
-			if (motorPassThroughEnabled == 0)
-			{
-				result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
-			}
-			else
-			{
-				result = command_failed_incorrect_passthrough_mode;
-				submit_primary_system_buffer(header->identifier, result);
-			}
-			break;
-		}
+		result = motion_driver_process_command(motionDriver, header->identifier, &itt, process_externally_issued_motor_command2, NULL);
 
 		if (result == command_ok)
 		{

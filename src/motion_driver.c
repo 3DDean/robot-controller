@@ -2,6 +2,7 @@
 #include "command.h"
 #include <stddef.h>
 #include <string.h>
+#include <assert.h>
 
 int motion_driver_init(motion_driver_t *driver, uint8_t *args, uint32_t argSize)
 {
@@ -124,18 +125,42 @@ int motion_driver_run_task(motion_driver_t *driver)
 	return driver->run_task(driver);
 }
 
+int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_callback_data_t *callbackData);
+
+// A magic number to help check that the nested results is actually a pointer to a driver
+#define MOTOR_ENABLE_PASSTHROUGH_MAGIC_NUMBER 123
+
+void motion_driver_enable_motor_passthrough_callback(command_result_buffer_t *buffer, uint32_t size, void *usrPtr)
+{
+	command_callback_data_t *callbackData = (command_callback_data_t *)usrPtr;
+
+	assert(callbackData->resultSize == MOTOR_ENABLE_PASSTHROUGH_MAGIC_NUMBER);
+	motion_driver_t *driver = (motion_driver_t *)callbackData->results;
+	motion_driver_state_t *driverState = motion_driver_get_mutable_state(driver);
+
+	if (buffer->state == command_ok)
+	{
+		driverState->state = motion_driver_motor_passthrough_enabled;
+	}
+
+	callbackData->results = buffer;
+	callbackData->resultSize = size;
+	run_callback(callbackData);
+}
+
 /**
  * @brief Runs command using the motion driver
  *
  * @param driver Target motion driver
  * @param identifier Command identifier
  * @param args Arguments
- * @param callback Callback function
+ * @param callback Callback function, Cannot be null
  * @param userPtr Userpointer for callback function
  * @return int Result
  */
 int motion_driver_process_command(motion_driver_t *driver, identifier_t identifier, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
 {
+	// In terms of responding this may not respond immediately
 	command_callback_data_t *callbackData = NULL;
 	int result = allocate_command_callback(&callbackData, callback, userPtr);
 	if (result != command_ok)
@@ -146,6 +171,25 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	resultBuffer->command = identifier;
 	resultBuffer->state = command_failed_unknown_command;
 	resultBuffer->argSize = 0;
+
+	motion_driver_state_t *driverState = motion_driver_get_mutable_state(driver);
+
+	if (driverState->state == motion_driver_motor_passthrough_enabled)
+	{
+		switch (identifier)
+		{
+			case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
+				driverState->state = motion_driver_initializing;
+				break;
+			case MOTOR_PASSTHROUGH_COMMAND:
+				return motion_driver_motor_command_passthrough(driver, args, callbackData);
+			default:
+				resultBuffer->state = command_failed_incorrect_passthrough_mode;
+				break;
+		}
+
+		goto callback;
+	}
 
 	switch (identifier)
 	{
@@ -261,6 +305,35 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		resultBuffer->state = command_ok;
 		break;
 	}
+	case ENABLE_MOTOR_COMMAND_PASSTHROUGH: {
+		command_callback_data_t *passthroughEnableCallback = reserve_callback_slot();
+		if (!passthroughEnableCallback)
+		{
+			resultBuffer->state = command_failed_failed_to_reserve_callback_slot;
+			goto callback;
+		}
+		*passthroughEnableCallback =
+			(command_callback_data_t){
+				.callback = motion_driver_enable_motor_passthrough_callback,
+				.results = callbackData->results,
+				.resultSize = callbackData->resultSize,
+				.userPtr = callbackData,
+			};
+
+		// This is dumb, but it's the simplest solution I can think of
+		callbackData->results = (command_result_buffer_t *)driver;
+		callbackData->resultSize = MOTOR_ENABLE_PASSTHROUGH_MAGIC_NUMBER;
+
+		motion_driver_disarm(driver, communication_timeout_motion_driver_disarm, passthroughEnableCallback);
+	}
+	break;
+	case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
+		resultBuffer->state = command_ok;
+		// Do nothing
+		break;
+	case MOTOR_PASSTHROUGH_COMMAND:
+		resultBuffer->state = command_failed_incorrect_passthrough_mode;
+		break;
 	case MOTION_DRIVER_KEEP_ALIVE_COMMAND:
 		resultBuffer->state = command_ok;
 		break;
@@ -269,6 +342,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		break;
 	}
 
+callback:
 	callbackData->resultSize = sizeof(command_result_buffer_t) + resultBuffer->argSize;
 	run_callback(callbackData);
 
@@ -283,7 +357,6 @@ struct motor_passthrough_command_args
 
 typedef struct motor_passthrough_command_args motor_passthrough_command_args_t;
 
-// There could be issues with
 void motor_passthrough_command_callback(command_result_buffer_t *response, uint32_t size, void *userPtr, uint32_t userData)
 {
 	command_callback_data_t *callbackData = (command_callback_data_t *)(userPtr);
@@ -332,13 +405,8 @@ uint32_t get_motor_timeout(uint8_t command)
 	}
 }
 
-int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_finished_callback callback, void *userPtr)
+int motion_driver_motor_command_passthrough(motion_driver_t *driver, buffer_iterator_t *args, command_callback_data_t *callbackData)
 {
-	command_callback_data_t *callbackData = NULL;
-	int result = allocate_command_callback(&callbackData, callback, userPtr);
-	if (result != command_ok)
-		return result;
-
 	command_result_buffer_t *resultBuffer = callbackData->results;
 	resultBuffer->command = MOTOR_PASSTHROUGH_COMMAND;
 	callbackData->resultSize = 3;

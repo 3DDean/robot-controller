@@ -218,6 +218,7 @@ enum motion_driver_state_enum
 	motion_driver_ready,
 	motion_driver_failure,
 	motion_driver_motor_timeout,
+	motion_driver_motor_passthrough_enabled
 };
 typedef uint8_t motion_driver_state_enum_t;
 
