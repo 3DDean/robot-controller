@@ -204,6 +204,7 @@ bool test_load_save(robot_controller &robot, uint8_t motor)
 		LOG_DATA("Failed to disable motor passthrough\n");
 		return false;
 	}
+	return true;
 }
 
 bool test_pid(robot_controller &robot, uint8_t motor)
