@@ -46,6 +46,14 @@ typedef struct vec3f
 	float z;
 } vec3f_t;
 
+typedef struct vec4f
+{
+	float x;
+	float y;
+	float z;
+	float w;
+} vec4f_t;
+
 typedef struct limit_packed
 {
 	float min;
@@ -105,6 +113,14 @@ typedef struct set_velocity_params
 	vec3f_t linearVelocity;
 	vec3f_t rotationalVelocity;
 } velocity_target_t;
+
+struct orientation_target
+{
+	vec3f_t position;
+	vec4f_t rotation;
+};
+
+typedef struct orientation_target orientation_target_t;
 
 struct motor_heartbeat_config_packed
 {
