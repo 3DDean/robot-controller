@@ -321,6 +321,8 @@ struct usb_device_handle
 	}
 
   private:
+  	friend struct usb_context;
+
 	friend struct usb_device;
 	usb_device_handle(libusb_device_handle *dev)
 		: handle(dev)
@@ -503,6 +505,17 @@ struct usb_context
 	int handle_events()
 	{
 		return libusb_handle_events(context);
+	}
+
+	usb_device_handle open_device(int fd)
+	{
+		usb_device_handle deviceHandle;
+		if(int result = libusb_wrap_sys_device(context, fd, &deviceHandle.handle))
+		{
+			report_error(result, "Failed to get device list");
+
+		}
+		return std::move(deviceHandle);
 	}
 
   private:
