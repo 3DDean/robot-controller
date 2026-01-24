@@ -131,7 +131,9 @@ void primary_system_interface_task()
 
 	while (fifo_has_data(&psiCommandBuffer))
 	{
-		allocate_primary_system_callback_buffer();
+		// This might be completely unnecessary as I don't think it's actually used anymore
+		if (allocate_primary_system_callback_buffer() != command_ok)
+			return;
 
 		struct buffer_t currentBuffer;
 		FIFO_READ(psiCommandBuffer, currentBuffer);
