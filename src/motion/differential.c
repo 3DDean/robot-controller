@@ -151,6 +151,7 @@ int process_motor_group_results(motor_group_command_result_t *result, command_re
 	{
 		command_result_buffer_t *response = result->responses[i];
 		uint8_t commandState = response->state;
+
 		if (consolidationBuffer)
 		{
 			consolidationBuffer->args[i] = commandState;
