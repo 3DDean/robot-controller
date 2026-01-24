@@ -288,14 +288,14 @@ typedef enum command_identifier_enum
 	SET_MOTION_DRIVER_TIMEOUT_CONFIG = 0x8 | motion_driver_command,
 	GET_MOTION_DRIVER_TIMEOUT_CONFIG = 0x9 | motion_driver_command,
 
-	REINITIALIZE_MOTOR_MOTION_DRIVER = 0xA | motion_driver_command, 
+	REINITIALIZE_MOTOR_MOTION_DRIVER = 0xA | motion_driver_command,
 	GET_MOTION_DRIVER_ERROR = 0xB | motion_driver_command,
 	CLEAR_MOTION_DRIVER_ERROR = 0xC | motion_driver_command,
 	GET_MOTION_DRIVER_STATE = 0xD | motion_driver_command,
 
 	SET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG = 0xE | motion_driver_command,
 	GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG = 0xF | motion_driver_command,
-	
+
 	SET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG = 0x10 | motion_driver_command,
 	GET_MOTION_DRIVER_MOTOR_HEARTBEAT_CONFIG = 0x11 | motion_driver_command,
 
