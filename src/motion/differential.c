@@ -301,7 +301,7 @@ int differential_driver_set_velocity_target(void *ptr, velocity_target_t paramet
 		.rotational = parameters.rotationalVelocity.z,
 	};
 
-	// This propably shouldn't be assigned here as on an error target velocity isn't set
+	// This probably shouldn't be assigned here as on an error target velocity isn't set
 	differentialDriver.velocityTarget = target;
 
 	float linearVelocity = parameters.linearVelocity.x;
