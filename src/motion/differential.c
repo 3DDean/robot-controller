@@ -121,6 +121,7 @@ int differential_driver_initialize_motors()
 	differentialDriver.motionState.state = motion_driver_initializing;
 	command_callback_data_t *callbackSlot = NULL;
 
+	// Allocate buffer in case we get an error durring initialization
 	if (!differentialDriver.motorInitializationError)
 	{
 		command_result_buffer_t *errorBuffer = (command_result_buffer_t *)get_available_buffer();
