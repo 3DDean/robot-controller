@@ -13,17 +13,7 @@
 #include "log.hpp"
 #include "robot_controller.hpp"
 #include <iostream>
-
-struct vec3
-{
-	float x, y, z;
-};
-
-struct imu
-{
-	vec3 accelerometer;
-	vec3 gyroscope;
-};
+#include "robot_control_node.hpp"
 
 // Initially taken from here https://github.com/libusb/libusb/discussions/1531
 void iso_packet_handle_transfer_callback(struct libusb_transfer *transfer)
@@ -482,62 +472,11 @@ struct robot_driver
 
 // TODO figure out how to detect if controller has been disconnected
 
-int main(void)
+int main(int argc, char * argv[])
 {
-	std::array<input_map, 3> inputMap =
-		{
-			input_map{thumb_right_axis_y, set_forward_direction, true},
-			input_map{thumb_right_axis_x, set_rotational_direction, true},
-			input_map{trigger_right_button, set_throttle, false}};
-
-	input_device_finder inputFinder(inputMap);
-	input_device inputDevice;
-
-	usb_library usbLibrary; // Initialize the library
-	usb_context usbContext = usbLibrary.get_context();
-	bool doRun = true;
-
-	robot_controller robot;
-	int loops = 0;
-	robot_driver driver(robot);
-
-	while (doRun)
-	{
-		LOG_DATA("\nLoop count %i\n", loops++);
-
-		if (!robot.is_good())
-		{
-			bool motorInitialized = false;
-			do
-			{
-				usb_device_list deviceList = usbContext.get_device_list();
-
-				motorInitialized = robot.initialize_motion(deviceList);
-
-				std::this_thread::sleep_for(std::chrono::milliseconds(100));
-			} while (!motorInitialized);
-		}
-		else
-		{
-			if (!inputDevice.is_good())
-			{
-				inputDevice = inputFinder.search_directory();
-
-				if (!inputDevice.is_good())
-					std::this_thread::sleep_for(std::chrono::milliseconds(10));
-				continue;
-			}
-
-			inputDevice.poll_events();
-			if (!inputDevice.is_good())
-			{
-				LOG_DATA("Failed to poll input device\n")
-				continue;
-			}
-
-			driver.process_event_inputs(inputDevice);
-		}
-	}
+	rclcpp::init(argc, argv);
+	rclcpp::spin(std::make_shared<robot_control_node>());
+	rclcpp::shutdown();
 
 	/* Odometry processing
 	const size_t count = 16;

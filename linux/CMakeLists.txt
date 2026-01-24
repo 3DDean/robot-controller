@@ -1,9 +1,12 @@
 cmake_minimum_required(VERSION 3.10.0)
 project(hardware_controller_linux_driver VERSION 0.1.0 LANGUAGES C CXX)
 
+set(ROS_BUILD 1)
+
 if(ROS_BUILD)
 	find_package(ament_cmake REQUIRED)
 	find_package(rclcpp REQUIRED)
+	find_package(geometry_msgs REQUIRED)
 endif()
 
 set(SOURCE_FILES 
@@ -28,7 +31,8 @@ target_link_libraries(hardware_controller_linux_driver usb-1.0)
 if(ROS_BUILD)
 	ament_target_dependencies(
 		hardware_controller_linux_driver
-		rclcpp)
+		rclcpp
+		geometry_msgs)
 
 	target_include_directories(hardware_controller_linux_driver PUBLIC
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
