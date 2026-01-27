@@ -2,6 +2,8 @@
 #include "packed_utils.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <rclcpp/logger.hpp>
+#include <rclcpp/rclcpp.hpp>
 
 #pragma pack(1)
 
@@ -52,11 +54,11 @@ struct device_response
 	uint8_t args[64 - 3];
 
 	template <typename T>
-	bool read_args(T &arg)
+	bool read_args(T &arg, rclcpp::Logger& logger)
 	{
 		if (argSize != sizeof(T))
 		{
-			LOG_DATA("Incorrect arg size, Received %i, Expected %i", argSize, (uint32_t)sizeof(T))
+			RCLCPP_WARN(logger, "Incorrect arg size for command %i, Received %i, Expected %i", command, argSize, (uint32_t)sizeof(T));
 			return false;
 		}
 		arg = *(T *)args;
@@ -64,12 +66,13 @@ struct device_response
 	}
 
 	template <typename T>
-	bool read_motor_args(T &arg)
+	bool read_motor_args(T &arg, rclcpp::Logger& logger)
 	{
 		const uint32_t totalSize = sizeof(T) + sizeof(direct_motor_command_response);
 		if (argSize != totalSize)
 		{
-			LOG_DATA("Incorrect arg size for direct command, Received %i, Expected %i", argSize, (uint32_t)totalSize)
+
+			RCLCPP_WARN(logger, "Incorrect arg size for direct command, Received %i, Expected %i", argSize, (uint32_t)totalSize);
 			return false;
 		}
 

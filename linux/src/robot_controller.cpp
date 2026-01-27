@@ -318,7 +318,7 @@ bool robot_controller::get_motor_state(uint8_t motor, motor_state_packed &state)
 
 		return false;
 	}
-	return response.read_motor_args(state);
+	// return response.read_motor_args(state);
 }
 
 bool robot_controller::get_motor_control_config(uint8_t motor, motion_config_packed &config)
@@ -333,7 +333,7 @@ bool robot_controller::get_motor_control_config(uint8_t motor, motion_config_pac
 
 		return false;
 	}
-	return response.read_motor_args(config);
+	// return response.read_motor_args(config);
 }
 
 bool robot_controller::set_motor_modulation_method(uint8_t motor, modulation_method_t method)
@@ -410,7 +410,7 @@ bool robot_controller::get_motor_pid_parameters(uint8_t motor, feedback_controll
 
 		return false;
 	}
-	return response.read_motor_args(parameters);
+	// return response.read_motor_args(parameters);
 }
 
 bool robot_controller::set_motor_pid_parameters(uint8_t motor, feedback_controller_enum_t identifier,
@@ -474,7 +474,7 @@ bool robot_controller::get_pid_metrics(uint8_t motor, pid_performance_metrics_pa
 
 		return false;
 	}
-	return response.read_motor_args(metrics);
+	// return response.read_motor_args(metrics);
 }
 
 // Incomplete
@@ -490,7 +490,7 @@ bool robot_controller::get_available_motor_peripherals(uint8_t motor, uint8_t &a
 
 		return false;
 	}
-	return response.read_motor_args(available);
+	// return response.read_motor_args(available);
 }
 
 // THis function is incorrect
@@ -507,7 +507,7 @@ bool robot_controller::get_motor_peripherals_state(uint8_t motor, uint8_t state)
 		return false;
 	}
 
-	return response.read_motor_args(state);
+	// return response.read_motor_args(state);
 }
 
 bool robot_controller::set_motor_light_state(uint8_t motor, bool enableLowerLight, bool enableUpperLight)
@@ -554,7 +554,8 @@ bool robot_controller::get_motor_communication_timeout_config(uint8_t motor, mot
 		return false;
 	}
 
-	return response.read_motor_args(config);
+	return true;
+	//  response.read_motor_args(config, loger);
 }
 
 bool robot_controller::set_motor_communications_timeout_config(uint8_t motor, motor_timeout_behavior_t behavior, uint16_t periodMS)

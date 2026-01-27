@@ -499,7 +499,7 @@ struct robot_control_handler
 		{
 		case command_failed_missing_header: {
 			header_missing_details_t missingHeaderDetails;
-			if (response.read_args(missingHeaderDetails))
+			if (response.read_args(missingHeaderDetails, logger))
 			{
 				RCLCPP_DEBUG(logger, "\tDevice Received %i, but it should be at least %i",
 							 missingHeaderDetails.receivedSize, missingHeaderDetails.requiredSize);
@@ -508,7 +508,7 @@ struct robot_control_handler
 		}
 		case command_failed_invalid_identifier: {
 			invalid_command_identifier_details_t invalidIdentifierDetails;
-			if (response.read_args(invalidIdentifierDetails))
+			if (response.read_args(invalidIdentifierDetails, logger))
 			{
 				RCLCPP_DEBUG(logger, "\tDevice Received command %i and claims it's invalid", invalidIdentifierDetails.identifier);
 			}
@@ -578,7 +578,7 @@ struct robot_control_handler
 			return false;
 		}
 
-		return response.read_args(responseObject);
+		return response.read_args(responseObject, logger);
 	}
 
 	bool get_motion_state(motion_driver_state_t &deviceState, uint32_t timeout)
