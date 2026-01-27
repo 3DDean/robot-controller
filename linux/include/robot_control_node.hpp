@@ -78,6 +78,13 @@ struct robot_usb_communications
 
 		usb_device_list deviceList = usbContext.get_device_list();
 		deviceHandle = open_device(deviceList);
+
+		if(deviceHandle.is_good())
+		{
+			deviceHandle.reset();
+
+			deviceHandle.claim_interface(0);
+		}
 		return is_good();
 	}
 
@@ -117,6 +124,11 @@ struct robot_usb_communications
 	{
 		RCLCPP_DEBUG(logger, "Clearing usb device");
 
+		if(deviceHandle.is_good())
+		{
+			deviceHandle.release_interface(0);
+		}
+		timeoutCount = 0;
 		deviceHandle = usb_device_handle();
 	}
 
