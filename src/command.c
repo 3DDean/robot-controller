@@ -97,4 +97,5 @@ void command_result_copy_args(command_result_buffer_t* buffer, void* data, uint3
 {
 	assert(size < BUFFER_MAX_SIZE - sizeof(command_result_buffer_t));
 	memcpy(buffer->args, data, size);
+	buffer->argSize = size;
 }
