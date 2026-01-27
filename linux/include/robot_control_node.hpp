@@ -48,11 +48,13 @@ struct robot_usb_communications
 
 	int send(void *data, uint32_t size, unsigned int timeout)
 	{
+		RCLCPP_DEBUG(logger, "Sending command");
 		return bulk_transfer(commandEndpoint, data, size, timeout);
 	}
 
 	int receive(void *data, uint32_t size, unsigned int timeout)
 	{
+		RCLCPP_DEBUG(logger, "Receving response");
 		return bulk_transfer(responseEndpoint, data, size, timeout);
 	}
 
@@ -82,6 +84,8 @@ struct robot_usb_communications
   private:
 	usb_device_handle open_device(usb_device_list &deviceList)
 	{
+		RCLCPP_DEBUG(logger, "Searching for device");
+	
 		for (usb_device device : deviceList)
 		{
 			struct libusb_device_descriptor descriptor = device.get_device_descriptor();
@@ -528,7 +532,7 @@ struct robot_control_handler
 		int bytesTransferred = 0;
 		if (bytesTransferred = communicationsDevice.send(&command, sizeof(command), timeout); bytesTransferred <= 0)
 		{
-			RCLCPP_WARN(logger, "Failed to send command %i", command.commandID);
+			RCLCPP_WARN(logger, "Failed to send command %i, error code %i", command.commandID, bytesTransferred);
 			return false;
 		}
 
@@ -540,7 +544,7 @@ struct robot_control_handler
 
 		if (bytesTransferred = communicationsDevice.receive(&response, sizeof(response), timeout); bytesTransferred <= 0)
 		{
-			RCLCPP_WARN(logger, "Failed to receive command response");
+			RCLCPP_WARN(logger, "Failed to receive command response for %i, error code %i", command.commandID, bytesTransferred);
 			return false;
 		}
 
