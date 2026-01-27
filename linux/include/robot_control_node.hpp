@@ -526,7 +526,7 @@ struct robot_control_handler
 	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout)
 	{
 		int bytesTransferred = 0;
-		if (bytesTransferred = communicationsDevice.send(&command, sizeof(command), timeout); bytesTransferred > 0)
+		if (bytesTransferred = communicationsDevice.send(&command, sizeof(command), timeout); bytesTransferred <= 0)
 		{
 			RCLCPP_WARN(logger, "Failed to send command %i", command.commandID);
 			return false;
@@ -538,7 +538,7 @@ struct robot_control_handler
 			return false;
 		}
 
-		if (bytesTransferred = communicationsDevice.receive(&response, sizeof(response), timeout); bytesTransferred > 0)
+		if (bytesTransferred = communicationsDevice.receive(&response, sizeof(response), timeout); bytesTransferred <= 0)
 		{
 			RCLCPP_WARN(logger, "Failed to receive command response");
 			return false;
