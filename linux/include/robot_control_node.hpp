@@ -280,7 +280,7 @@ struct robot_control_handler
 		uint32_t errorHandlingTimeout = 500;
 
 		motion_driver_state_t motionState;
-		if (!get_device_state(motionState, 50))
+		if (!get_motion_state(motionState, 50))
 		{
 			return;
 			// Failed to get motion state,
@@ -581,9 +581,9 @@ struct robot_control_handler
 		return response.read_args(responseObject);
 	}
 
-	bool get_device_state(motion_driver_state_t &deviceState, uint32_t timeout)
+	bool get_motion_state(motion_driver_state_t &deviceState, uint32_t timeout)
 	{
-		controller_command<> command(GET_DEVICE_STATE);
+		controller_command<> command(GET_MOTION_DRIVER_STATE);
 
 		if (!send_command(command, deviceState, timeout))
 		{
