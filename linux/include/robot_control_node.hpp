@@ -41,7 +41,8 @@ struct robot_usb_communications
 {
 	robot_usb_communications(rclcpp::Node &node)
 		: logger(node.get_logger()),
-		  usbContext(usbLibrary.get_context())
+		  usbContext(usbLibrary.get_context()),
+		  maxTimeoutCount(10)
 	{
 		RCLCPP_WARN(logger, "Starting usb communications");
 	}
