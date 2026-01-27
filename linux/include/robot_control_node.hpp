@@ -280,7 +280,7 @@ struct robot_control_handler
 		uint32_t errorHandlingTimeout = 500;
 
 		motion_driver_state_t motionState;
-		if (!get_motion_state(motionState, 50))
+		if (!get_motion_state(motionState, commandTimeout))
 		{
 			return;
 			// Failed to get motion state,
