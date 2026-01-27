@@ -159,7 +159,7 @@ struct robot_usb_communications
 	int bulk_transfer(unsigned char endpoint, void *data, uint32_t size, unsigned int timeout)
 	{
 		int transferredBytes = 0;
-		result_op result = process_result(deviceHandle.bulk_transfer(responseEndpoint, (unsigned char *)data, size, &transferredBytes, timeout));
+		result_op result = process_result(deviceHandle.bulk_transfer(endpoint, (unsigned char *)data, size, &transferredBytes, timeout));
 
 		switch (result)
 		{
