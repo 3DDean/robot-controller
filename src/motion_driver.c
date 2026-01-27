@@ -273,7 +273,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 
 	case GET_MOTION_DRIVER_STATE: {
-		command_result_copy_args(resultBuffer, &driverState, sizeof(motion_driver_state_t));
+		command_result_copy_args(resultBuffer, driverState, sizeof(motion_driver_state_t));
 
 		resultBuffer->state = command_ok;
 		break;
