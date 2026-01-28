@@ -272,11 +272,26 @@ struct robot_control_handler
 	using communication_time_point =
 		std::chrono::time_point<std::chrono::_V2::system_clock, std::chrono::milliseconds>;
 
+	constexpr uint32_t get_period(uint32_t hertz) const
+	{
+		return hertz / 1000;
+	}
+
 	robot_control_handler(rclcpp::Node &node)
 		: communicationsDevice(node),
-		  logger(node.get_logger())
+		  logger(node.get_logger()),
+		  statusPeriod(get_period(60)),
+		  failedOpenDelay(100),
+		  statusFailureDelay(20),
+		  genericCommandErrorDelay(20),
+		  initializationDelay(20)
 	{
 		RCLCPP_DEBUG(logger, "Starting robot controller");
+	}
+
+	void schedule_next_update(const uint32_t timeMS)
+	{
+		nextStatus = std::chrono::_V2::system_clock::now() + std::chrono::milliseconds(timeMS);
 	}
 
 	// This loop
@@ -290,7 +305,10 @@ struct robot_control_handler
 		{
 			RCLCPP_DEBUG(logger, "Attempting to open device");
 			if (!communicationsDevice.attempt_open())
+			{
+				schedule_next_update(failedOpenDelay);
 				return;
+			}
 		}
 
 		uint32_t commandTimeout = 50;
@@ -299,6 +317,7 @@ struct robot_control_handler
 		motion_driver_state_t motionState;
 		if (!get_motion_state(motionState, commandTimeout))
 		{
+			schedule_next_update(statusFailureDelay);
 			return;
 			// Failed to get motion state,
 		}
@@ -311,13 +330,17 @@ struct robot_control_handler
 				{
 				case motion_driver_awaiting_initializing:
 				case motion_driver_initializing:
+				{
+					schedule_next_update(initializationDelay);
 					return;
+				}
 
 				case motion_driver_ready:
 					break;
 				case motion_driver_failure:
 					if (!handle_motion_error(errorHandlingTimeout))
 					{
+						schedule_next_update(genericCommandErrorDelay);
 						return;
 					}
 					// Get and attempt to clear error
@@ -330,6 +353,7 @@ struct robot_control_handler
 				case motion_driver_motor_passthrough_enabled:
 					if (!disable_direct_motor_command(commandTimeout))
 					{
+						schedule_next_update(genericCommandErrorDelay);
 						return;
 					}
 
@@ -350,6 +374,7 @@ struct robot_control_handler
 		velocity_target deviceVelocityTarget;
 		if (!get_velocity_target(deviceVelocityTarget, commandTimeout))
 		{
+			schedule_next_update(genericCommandErrorDelay);
 			return;
 		}
 		if (deviceVelocityTarget.linear.x != velocityTarget.linear.x &&
@@ -357,6 +382,7 @@ struct robot_control_handler
 		{
 			if (!set_velocity_target(deviceVelocityTarget, commandTimeout))
 			{
+				schedule_next_update(genericCommandErrorDelay);
 				return;
 			}
 		}
@@ -671,6 +697,11 @@ struct robot_control_handler
 
 	std::condition_variable hasCommand;
 	std::mutex commandMutex;
+
+	uint32_t failedOpenDelay;
+	uint32_t statusFailureDelay;
+	uint32_t genericCommandErrorDelay;
+	uint32_t initializationDelay;
 
 	std::chrono::milliseconds statusPeriod;
 	std::chrono::_V2::system_clock::time_point nextStatus;
