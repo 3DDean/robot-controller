@@ -2,6 +2,26 @@
 	"version": "0.2.0",
 	"configurations": [
 		{
+			"name": "(gdb) Attach",
+			"type": "cppdbg",
+			"request": "attach",
+			"program": "/ros2_ws/build/hardware_controller_linux_driver/hardware_controller_linux_driver",
+			// enter program name, for example ${workspaceFolder}/a.out",
+			"MIMode": "gdb",
+			"setupCommands": [
+				{
+					"description": "Enable pretty-printing for gdb",
+					"text": "-enable-pretty-printing",
+					"ignoreFailures": true
+				},
+				{
+					"description": "Set Disassembly Flavor to Intel",
+					"text": "-gdb-set disassembly-flavor intel",
+					"ignoreFailures": true,
+				}
+			],
+		},
+		{
 			"name": "Build and debug rnc file",
 			"visualizerFile": "${workspaceFolder}/.natvis",
 			"showDisplayString": true,
