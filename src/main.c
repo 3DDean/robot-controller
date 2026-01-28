@@ -57,6 +57,20 @@ void pico_set_led(bool led_on)
 	gpio_put(PICO_DEFAULT_LED_PIN, led_on);
 }
 
+uint8_t ledOnDuration;
+uint64_t ledOfftime;
+
+void comms_signal()
+{
+	ledOfftime = powman_timer_get_ms() + ledOnDuration;
+	pico_set_led(1);
+}
+
+void comms_light_task()
+{
+	if(powman_timer_get_ms() > ledOfftime)
+		pico_set_led(0);
+}
 /* todo setup isochornous
  */
 
@@ -130,6 +144,9 @@ int main()
 	bool letState = false;
 	instance = init_i2c(0, 1e6);
 
+	//TODO add command to set this
+	ledOnDuration = 250;
+
 	icm200948_t *imu;
 	{
 		i2c_inst_t *inst = get_i2c_inst(instance);
@@ -143,6 +160,8 @@ int main()
 	tusb_init(BOARD_TUD_RHPORT, &dev_init);
 	while (true)
 	{
+		comms_light_task();
+		
 		tud_task();
 		// motor_bus_task();
 		primary_system_interface_task();

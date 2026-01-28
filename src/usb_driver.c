@@ -139,8 +139,12 @@ bool primary_system_interface_report_usb_transfer_error()
 	// If we have to many errors or haven't gotten a signal in a while, we want to start shutting systems down safely
 }
 
+extern void comms_signal();
+
 bool primary_system_interface_usb_driver_xfer_cb(uint8_t rhport, uint8_t ep_addr, xfer_result_t result, uint32_t xferred_bytes)
 {
+	comms_signal();
+
 	switch (ep_addr)
 	{
 	case SYSTEM_COMMAND_ENDPOINT_ADDRESS: {

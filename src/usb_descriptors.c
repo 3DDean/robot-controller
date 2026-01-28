@@ -127,10 +127,14 @@ tusb_desc_device_t const desc_device =
 	.bNumConfigurations = 0x01
 };
 
+extern void comms_signal();
+
 // Invoked when received GET DEVICE DESCRIPTOR
 // Application return pointer to descriptor
 uint8_t const *tud_descriptor_device_cb(void)
 {
+	comms_signal();
+
 	return (uint8_t const *)&desc_device;
 }
 
@@ -162,7 +166,7 @@ const struct usb_device_description device_description =
 		},
 		.endpoints =
 		{
-			USB_INTERRUPT_ENDPOINT_DESCRIPTION(SYSTEM_COMMAND_ENDPOINT_ADDRESS, 64, 5),
+			USB_BULK_ENDPOINT_DESCRIPTION(SYSTEM_COMMAND_ENDPOINT_ADDRESS, 64),
 			USB_BULK_ENDPOINT_DESCRIPTION(SYSTEM_RESPONSE_ENDPOINT_ADDRESS, 64),
 			USB_INTERRUPT_ENDPOINT_DESCRIPTION(NOTIFICATION_ENDPOINT_ADDRESS, 64, 5),
 			USB_ISOCHRONOUS_ENDPOINT_DESCRIPTION(ODOMETRY_ENDPOINT_ADDRESS, 0, 0, 64, 5),
@@ -196,6 +200,7 @@ const struct usb_device_description device_description =
 // Descriptor contents must exist long enough for transfer to complete
 uint8_t const *tud_descriptor_configuration_cb(uint8_t index)
 {
+	comms_signal();
 	(void)index; // for multiple configurations
 
 	return (uint8_t const *)&device_description;
