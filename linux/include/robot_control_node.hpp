@@ -80,7 +80,7 @@ struct robot_usb_communications
 		usb_device_list deviceList = usbContext.get_device_list();
 		deviceHandle = open_device(deviceList);
 
-		if(deviceHandle.is_good())
+		if (deviceHandle.is_good())
 		{
 			deviceHandle.reset();
 
@@ -93,7 +93,7 @@ struct robot_usb_communications
 	usb_device_handle open_device(usb_device_list &deviceList)
 	{
 		RCLCPP_DEBUG(logger, "Searching for device");
-	
+
 		for (usb_device device : deviceList)
 		{
 			struct libusb_device_descriptor descriptor = device.get_device_descriptor();
@@ -125,7 +125,7 @@ struct robot_usb_communications
 	{
 		RCLCPP_DEBUG(logger, "Clearing usb device");
 
-		if(deviceHandle.is_good())
+		if (deviceHandle.is_good())
 		{
 			deviceHandle.release_interface(0);
 		}
@@ -197,7 +197,7 @@ struct robot_usb_communications
 	uint32_t maxTimeoutCount;
 	uint32_t timeoutCount;
 
-	usb_library usbLibrary; // Initialize the library
+	usb_library usbLibrary;
 	usb_context usbContext;
 
 	int fileDescriptor;
@@ -205,7 +205,6 @@ struct robot_usb_communications
 	rclcpp::Logger logger;
 };
 
-//
 /*
 	The way hardware initialization should work is that it should be based off of the robot state
 
@@ -297,7 +296,6 @@ struct robot_control_handler
 	// This loop
 	void update()
 	{
-		RCLCPP_DEBUG(logger, "Starting update loop");
 		std::unique_lock lock(commandMutex);
 		hasCommand.wait_until(lock, nextStatus);
 
@@ -319,7 +317,6 @@ struct robot_control_handler
 		{
 			schedule_next_update(statusFailureDelay);
 			return;
-			// Failed to get motion state,
 		}
 
 		if (motionState != targetMotionState)
@@ -329,8 +326,7 @@ struct robot_control_handler
 				switch (motionState.state)
 				{
 				case motion_driver_awaiting_initializing:
-				case motion_driver_initializing:
-				{
+				case motion_driver_initializing: {
 					schedule_next_update(initializationDelay);
 					return;
 				}
@@ -377,6 +373,7 @@ struct robot_control_handler
 			schedule_next_update(genericCommandErrorDelay);
 			return;
 		}
+
 		if (deviceVelocityTarget.linear.x != velocityTarget.linear.x &&
 			deviceVelocityTarget.rotational.x != velocityTarget.rotational.x)
 		{
@@ -386,24 +383,6 @@ struct robot_control_handler
 				return;
 			}
 		}
-		// if()
-		// {
-
-		// }
-
-		// Send and receive command response
-		// while (!commands.empty())
-		// {
-
-		// 	command_packet command = commands.top();
-		// 	// TODO handle command sending and receiving
-		// 	if (int result = communicationsDevice.send(command.packet(), command.size(), command.timeout()))
-		// 	{
-		// 	}
-
-		// 	// TODO p
-		// 	// bulk_transfer(0x01, (uint8_t *)&command, sizeof(command), 50, transferredBytes);
-		// }
 
 		if (nextStatus < std::chrono::_V2::system_clock::now())
 			nextStatus += statusPeriod;
@@ -563,8 +542,6 @@ struct robot_control_handler
 		}
 	}
 
-	// bool send_command
-
 	template <typename... ArgsT>
 	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout)
 	{
@@ -587,12 +564,10 @@ struct robot_control_handler
 			return false;
 		}
 
-		if (response.state != command_ok && 
-			response.state != command_failed_no_error_to_get && 
+		if (response.state != command_ok &&
+			response.state != command_failed_no_error_to_get &&
 			response.state != command_failed_no_error_to_clear)
 		{
-			// RCLCPP_WARN(logger, "Command response state %s", );
-			// report details
 			report_error(command.commandID, response);
 			return false;
 		}
@@ -676,12 +651,11 @@ struct robot_control_handler
 
 	bool handle_motion_error(uint32_t timeout)
 	{
-		// auto
 		device_response response;
 		if (!send_command_common(controller_command<>(GET_MOTION_DRIVER_ERROR), response, timeout))
 			return false;
 
-		report_error(0, *(device_response*)&response.args);
+		report_error(0, *(device_response *)&response.args);
 
 		// Check args
 		if (!send_command_common(controller_command<>(CLEAR_MOTION_DRIVER_ERROR), response, timeout))
@@ -691,8 +665,6 @@ struct robot_control_handler
 			return false;
 
 		return true;
-		// return send_command(, timeout);
-		// std::chrono::_V2::system_clock::now();
 	}
 
 	std::condition_variable hasCommand;
@@ -712,16 +684,9 @@ struct robot_control_handler
 
 	velocity_target velocityTarget;
 	orientation_target_t orientationTarget;
-	// motion_controller_state targetState;
-
-	// motion_controller_state deviceState;
 
 	rclcpp::Logger logger;
-
-	// std::priority_queue<command_packet> commands;
 };
-
-// rclcpp::Service
 
 // This should just be a wrapper for ros2
 struct robot_control_node : public rclcpp::Node
