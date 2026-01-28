@@ -561,7 +561,9 @@ struct robot_control_handler
 			return false;
 		}
 
-		if (response.state != command_ok)
+		if (response.state != command_ok && 
+			response.state != command_failed_no_error_to_get && 
+			response.state != command_failed_no_error_to_clear)
 		{
 			// RCLCPP_WARN(logger, "Command response state %s", );
 			// report details
@@ -653,8 +655,14 @@ struct robot_control_handler
 		if (!send_command_common(controller_command<>(GET_MOTION_DRIVER_ERROR), response, timeout))
 			return false;
 
+		report_error(0, *(device_response*)&response.args);
+
 		// Check args
-		// response.argSize = ;
+		if (!send_command_common(controller_command<>(CLEAR_MOTION_DRIVER_ERROR), response, timeout))
+			return false;
+
+		if (!send_command_common(controller_command<>(REINITIALIZE_MOTOR_MOTION_DRIVER), response, timeout))
+			return false;
 
 		return true;
 		// return send_command(, timeout);
