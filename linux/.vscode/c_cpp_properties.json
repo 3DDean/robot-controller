@@ -10,7 +10,7 @@
             "intelliSenseMode": "linux-clang-x64",
             "configurationProvider": "ms-vscode.cmake-tools",
             "compileCommands": [
-                "${workspaceFolder}/build/compile_commands.json"
+				"/ros2_ws/build/hardware_controller_linux_driver/compile_commands.json"
             ]
         }
     ],
