@@ -17,8 +17,8 @@ robot_control_node::robot_control_node()
 			}
 		});
 
-	// motionTargetSubscription = this->create_subscription<geometry_msgs::msg::Twist>(
-	// 	"motion_target", 10, std::bind(&robot_control_node::set_motion_target, this, _1));
+	motionTargetSubscription = this->create_subscription<geometry_msgs::msg::Twist>(
+		"motion_target", 10, std::bind(&robot_control_node::set_motion_target, this, std::placeholders::_1));
 }
 
 robot_control_node::~robot_control_node()
@@ -29,4 +29,18 @@ robot_control_node::~robot_control_node()
 
 void robot_control_node::set_motion_target(const geometry_msgs::msg::Twist &msg)
 {
+	velocity_target target{
+		.linear{
+			.x = msg.linear.x,
+			.y = msg.linear.y,
+			.z = msg.linear.z
+		},
+		.rotational {
+			.x = msg.angular.x,
+			.y = msg.angular.y,
+			.z = msg.angular.z
+		}
+	};
+
+	robotController.set_motion_target(target);
 }
