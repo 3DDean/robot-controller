@@ -12,6 +12,7 @@
 #include "robot_command.hpp"
 #include "robot_hardware/interface.h"
 #include "robot_usb_communication.hpp"
+#include "concurrent_variable.hpp"
 #include <condition_variable>
 
 struct vec3
@@ -108,6 +109,7 @@ struct robot_control_handler
 
 	void set_orientation_target(orientation_target target);
 
+	void set_motion_output_state(bool enabled);
   private:
 	template <typename... ArgsT>
 	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout);
@@ -150,10 +152,10 @@ struct robot_control_handler
 	std::chrono::_V2::system_clock::time_point nextStatus;
 
 	robot_usb_communications communicationsDevice;
-	motion_driver_state_t targetMotionState;
+	concurrent_variable<motion_driver_state_t> targetMotionState;
 
-	velocity_target velocityTarget;
-	orientation_target_t orientationTarget;
+	concurrent_variable<velocity_target> velocityTarget;
+	concurrent_variable<orientation_target_t> orientationTarget;
 
 	rclcpp::Logger logger;
 };

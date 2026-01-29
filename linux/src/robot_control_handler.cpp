@@ -7,7 +7,17 @@ robot_control_handler::robot_control_handler(rclcpp::Node &node)
 	  failedOpenDelay(100),
 	  statusFailureDelay(20),
 	  genericCommandErrorDelay(20),
-	  initializationDelay(20)
+	  initializationDelay(20),
+	  targetMotionState((motion_driver_state_t){
+		  .isArmed = false,
+		  .disarmReason = 0,
+		  .state = motion_driver_ready}),
+	  velocityTarget((velocity_target){
+		  .linear = {.x = 0, .y = 0, .z = 0},
+		  .rotational = {.x = 0, .y = 0, .z = 0}}),
+	  orientationTarget((orientation_target_t){
+		  .position = {.x = 0, .y = 0, .z = 0},
+		  .rotation = {.x = 0, .y = 0, .z = 0, .w = 0}})
 {
 	RCLCPP_DEBUG(logger, "Starting robot controller");
 }
@@ -43,9 +53,11 @@ void robot_control_handler::update()
 		return;
 	}
 
-	if (motionState != targetMotionState)
+	motion_driver_state_t targetMotionStateValue = targetMotionState;
+
+	if (motionState != targetMotionStateValue)
 	{
-		if (motionState.state != targetMotionState.state)
+		if (motionState.state != targetMotionStateValue.state)
 		{
 			switch (motionState.state)
 			{
@@ -85,9 +97,9 @@ void robot_control_handler::update()
 			}
 		}
 
-		if (motionState.isArmed != targetMotionState.isArmed)
+		if (motionState.isArmed != targetMotionStateValue.isArmed)
 		{
-			set_motion_driver_output_state(targetMotionState.isArmed, commandTimeout);
+			set_motion_driver_output_state(targetMotionStateValue.isArmed, commandTimeout);
 		}
 	}
 
@@ -114,16 +126,27 @@ void robot_control_handler::update()
 		nextStatus += statusPeriod;
 }
 
+void robot_control_handler::set_motion_output_state(bool enabled)
+{
+	{
+		std::unique_lock lock = targetMotionState.lock();
+		targetMotionState.obj.isArmed = enabled;
+	}
+	hasCommand.notify_one();
+}
+
 void robot_control_handler::set_motion_target(velocity_target target)
 {
-	// std::unique_lock lock(setTargetMutex);
 	velocityTarget = target;
+
+	hasCommand.notify_one();
 }
 
 void robot_control_handler::set_orientation_target(orientation_target target)
 {
-	// std::unique_lock lock(orientationTarget);
 	orientationTarget = target;
+
+	hasCommand.notify_one();
 }
 
 bool robot_control_handler::open_communications()
