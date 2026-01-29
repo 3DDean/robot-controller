@@ -13,10 +13,8 @@ set(SOURCE_FILES
 	main.cpp
 	libusb.cpp
 	checksum.cpp
-	robot_hardware.cpp
-	gamepad.cpp
-	robot_controller.cpp
 	interfaces/pico_robot_controller.cpp
+	interfaces/motor_firmware.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)

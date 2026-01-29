@@ -8,6 +8,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include "interfaces/pico_robot_controller.hpp"
+#include "interfaces/motor_firmware.hpp"
 #include "robot_command.hpp"
 #include "robot_hardware/interface.h"
 #include <condition_variable>
@@ -83,6 +84,9 @@ struct motion_controller_config
 {
 	bool isOrientable;
 };
+
+//Number of motors for the motor driver
+#define MOTOR_COUNT 2
 
 struct robot_control_handler
 {

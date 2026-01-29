@@ -84,3 +84,16 @@ struct device_response
 };
 
 #pragma pack()
+
+template <typename T>
+T *read_detail(uint8_t *&args, const uint8_t *end)
+{
+	uint8_t *temp = args + sizeof(T);
+	if (temp <= end)
+	{
+		T *result = (T *)args;
+		args = temp;
+		return result;
+	}
+	return NULL;
+}
