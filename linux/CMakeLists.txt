@@ -15,6 +15,9 @@ set(SOURCE_FILES
 	checksum.cpp
 	interfaces/pico_robot_controller.cpp
 	interfaces/motor_firmware.cpp
+	robot_usb_communication.cpp
+	robot_control_node.cpp
+	robot_control_handler.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
