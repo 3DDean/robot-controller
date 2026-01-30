@@ -101,6 +101,12 @@ void primary_system_interface_usb_driver_reset(uint8_t rhport)
 		endpointBuffers[SYSTEM_COMMAND_ENDPOINT_ADDRESS - 1] = 0;
 	}
 
+	usbd_edpt_close(rhport, SYSTEM_COMMAND_ENDPOINT_ADDRESS);
+	usbd_edpt_close(rhport, SYSTEM_RESPONSE_ENDPOINT_ADDRESS);
+	usbd_edpt_close(rhport, NOTIFICATION_ENDPOINT_ADDRESS);
+	usbd_edpt_close(rhport, ODOMETRY_ENDPOINT_ADDRESS);
+	usbd_edpt_close(rhport, DIAGNOSTICS_ENDPOINT_ADDRESS);
+	// Close endpoints
 	// todo implement
 }
 
