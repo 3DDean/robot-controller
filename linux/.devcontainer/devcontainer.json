@@ -9,7 +9,7 @@
 		"dockerfile": "../Dockerfile"
 	},
 
-	"postCreateCommand": "ln -s /workspaces/hardware_bridge/linux /ros2_ws/src/robot_control_interface",
+	"postCreateCommand": "bash ros2_setup_workspace.bash",
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
