@@ -7,6 +7,7 @@ if(ROS_BUILD)
 	find_package(ament_cmake REQUIRED)
 	find_package(rclcpp REQUIRED)
 	find_package(geometry_msgs REQUIRED)
+	find_package(robot_control_interfaces REQUIRED)
 endif()
 
 set(SOURCE_FILES 
@@ -33,7 +34,8 @@ if(ROS_BUILD)
 	ament_target_dependencies(
 		hardware_controller_linux_driver
 		rclcpp
-		geometry_msgs)
+		geometry_msgs
+		robot_control_interfaces)
 
 	target_include_directories(hardware_controller_linux_driver PUBLIC
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
