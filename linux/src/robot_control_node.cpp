@@ -31,14 +31,14 @@ void robot_control_node::set_motion_target(const geometry_msgs::msg::Twist &msg)
 {
 	velocity_target target{
 		.linear{
-			.x = msg.linear.x,
-			.y = msg.linear.y,
-			.z = msg.linear.z
+			.x = static_cast<float>(msg.linear.x),
+			.y = static_cast<float>(msg.linear.y),
+			.z = static_cast<float>(msg.linear.z),
 		},
 		.rotational {
-			.x = msg.angular.x,
-			.y = msg.angular.y,
-			.z = msg.angular.z
+			.x = static_cast<float>(msg.angular.x),
+			.y = static_cast<float>(msg.angular.y),
+			.z = static_cast<float>(msg.angular.z),
 		}
 	};
 
