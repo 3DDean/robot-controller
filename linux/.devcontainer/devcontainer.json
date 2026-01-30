@@ -35,6 +35,9 @@
 
 	// Uncomment to connect as an existing user other than the container default. More info: https://aka.ms/dev-containers-non-root.
 	// "remoteUser": "devcontainer"
-	"mounts": [],
-	"runArgs": []
+	"mounts": ["type=bind,source=/dev,target=/dev"],
+	"runArgs": [
+		"--privileged",
+		"--cap-add=SYS_PTRACE",
+		"--device=/dev/robot_controller"]
 }
