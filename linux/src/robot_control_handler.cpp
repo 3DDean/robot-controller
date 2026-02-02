@@ -1,4 +1,5 @@
 #include "robot_control_handler.hpp"
+#include "robot_hardware/interface.h"
 
 robot_control_handler::robot_control_handler(rclcpp::Node &node)
 	: communicationsDevice(node),
@@ -338,7 +339,7 @@ bool robot_control_handler::set_velocity_target(velocity_target &velocityTarget,
 }
 bool robot_control_handler::set_motion_driver_output_state(bool enabled, uint32_t timeout)
 {
-	if (enabled)
+	if (enabled == armed_motion_driver)
 		return send_command(controller_command<>(ARM_MOTION_DRIVER), timeout);
 
 	return send_command(controller_command<>(DISARM_MOTION_DRIVER), timeout);
