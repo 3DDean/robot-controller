@@ -112,10 +112,11 @@ void robot_control_handler::update()
 	
 	velocity_target velocityTargetValue = velocityTarget;
 
-	if (deviceVelocityTarget.linear.x != velocityTargetValue.linear.x &&
-		deviceVelocityTarget.rotational.x != velocityTargetValue.rotational.x)
+	//Technically speaking this only works for the differential driver
+	if (deviceVelocityTarget.linear.x != velocityTargetValue.linear.x ||
+		deviceVelocityTarget.rotational.z != velocityTargetValue.rotational.z)
 	{
-		if (!set_velocity_target(deviceVelocityTarget, commandTimeout))
+		if (!set_velocity_target(velocityTargetValue, commandTimeout))
 		{
 			schedule_next_update(genericCommandErrorDelay);
 			return;
