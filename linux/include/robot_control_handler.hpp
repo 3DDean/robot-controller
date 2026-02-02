@@ -110,6 +110,9 @@ struct robot_control_handler
 	void set_orientation_target(orientation_target target);
 
 	void set_motion_output_state(bool enabled);
+
+	void set_light_state(bool enable);
+	void set_horn_state(bool enable);
   private:
 	template <typename... ArgsT>
 	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout);

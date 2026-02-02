@@ -135,6 +135,16 @@ void robot_control_handler::set_motion_output_state(bool enabled)
 	hasCommand.notify_one();
 }
 
+void robot_control_handler::set_light_state(bool enable)
+{
+
+}
+
+void robot_control_handler::set_horn_state(bool enable)
+{
+
+}
+
 void robot_control_handler::set_motion_target(velocity_target target)
 {
 	velocityTarget = target;

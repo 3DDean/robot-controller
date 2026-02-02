@@ -23,6 +23,10 @@ robot_control_node::robot_control_node()
 	setMotionEnableService =
 		this->create_service<set_state_interface>("set_motion_state",
 												  std::bind(&robot_control_node::set_motion_state, this, std::placeholders::_1, std::placeholders::_2));
+
+	deviceStateSubscription =
+		this->create_subscription<set_device_state_message>(
+			"set_device_state", 10, std::bind(&robot_control_node::set_device_state, this, std::placeholders::_1));
 }
 
 robot_control_node::~robot_control_node()
@@ -47,6 +51,15 @@ void robot_control_node::set_motion_target(const geometry_msgs::msg::Twist &msg)
 	};
 
 	robotController.set_motion_target(target);
+}
+
+void robot_control_node::set_device_state(const set_device_state_message &msg)
+{
+	robotController.set_motion_output_state(msg.state & 1 ? armed_motion_driver : disarmed_motion_driver);
+
+	robotController.set_light_state(msg.state & (1 << 1));
+
+	robotController.set_horn_state(msg.state & (1 << 2));
 }
 
 void robot_control_node::set_motion_state(const std::shared_ptr<set_state_interface::Request> request,
