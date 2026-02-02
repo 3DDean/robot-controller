@@ -43,12 +43,11 @@ void robot_control_node::set_motion_target(const geometry_msgs::msg::Twist &msg)
 			.y = static_cast<float>(msg.linear.y),
 			.z = static_cast<float>(msg.linear.z),
 		},
-		.rotational {
+		.rotational{
 			.x = static_cast<float>(msg.angular.x),
 			.y = static_cast<float>(msg.angular.y),
 			.z = static_cast<float>(msg.angular.z),
-		}
-	};
+		}};
 
 	robotController.set_motion_target(target);
 }
