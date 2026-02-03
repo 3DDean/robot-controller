@@ -18,7 +18,9 @@ robot_control_handler::robot_control_handler(rclcpp::Node &node)
 		  .rotational = {.x = 0, .y = 0, .z = 0}}),
 	  orientationTarget((orientation_target_t){
 		  .position = {.x = 0, .y = 0, .z = 0},
-		  .rotation = {.x = 0, .y = 0, .z = 0, .w = 0}})
+		  .rotation = {.x = 0, .y = 0, .z = 0, .w = 0}}),
+	  controllerCommandTimeoutTime(std::chrono::_V2::system_clock::now()),
+	  communicationTimeoutPeriod(250)
 {
 	RCLCPP_DEBUG(logger, "Starting robot controller");
 }
@@ -33,6 +35,17 @@ void robot_control_handler::update()
 {
 	std::unique_lock lock(commandMutex);
 	hasCommand.wait_until(lock, nextStatus);
+
+	{
+		std::chrono::_V2::system_clock::time_point commandTimeoutTime = controllerCommandTimeoutTime;
+		if (commandTimeoutTime < std::chrono::_V2::system_clock::now())
+		{
+			set_motion_target(
+				(velocity_target){
+					.linear = {.x = 0, .y = 0, .z = 0},
+					.rotational = {.x = 0, .y = 0, .z = 0}});
+		}
+	}
 
 	if (!communicationsDevice.is_good())
 	{
@@ -128,13 +141,19 @@ void robot_control_handler::update()
 		nextStatus += statusPeriod;
 }
 
+void robot_control_handler::notify()
+{
+	controllerCommandTimeoutTime = std::chrono::_V2::system_clock::now() + communicationTimeoutPeriod;
+
+	hasCommand.notify_one();
+}
+
 void robot_control_handler::set_motion_output_state(bool enabled)
 {
 	{
 		std::unique_lock lock = targetMotionState.lock();
 		targetMotionState.obj.isArmed = enabled;
 	}
-	hasCommand.notify_one();
 }
 
 void robot_control_handler::set_light_state(bool enable)
@@ -150,15 +169,11 @@ void robot_control_handler::set_horn_state(bool enable)
 void robot_control_handler::set_motion_target(velocity_target target)
 {
 	velocityTarget = target;
-
-	hasCommand.notify_one();
 }
 
 void robot_control_handler::set_orientation_target(orientation_target target)
 {
 	orientationTarget = target;
-
-	hasCommand.notify_one();
 }
 
 bool robot_control_handler::open_communications()

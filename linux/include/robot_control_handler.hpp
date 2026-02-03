@@ -113,6 +113,12 @@ struct robot_control_handler
 
 	void set_light_state(bool enable);
 	void set_horn_state(bool enable);
+
+	/**
+	 * @brief Notify processing thread so it can start processing
+	 * 
+	 */
+	void notify();
   private:
 	template <typename... ArgsT>
 	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout);
@@ -159,6 +165,10 @@ struct robot_control_handler
 
 	concurrent_variable<velocity_target> velocityTarget;
 	concurrent_variable<orientation_target_t> orientationTarget;
+
+	// This is for controlling timeouts from the controlling device
+	concurrent_variable<std::chrono::_V2::system_clock::time_point> controllerCommandTimeoutTime;
+	std::chrono::milliseconds communicationTimeoutPeriod;
 
 	rclcpp::Logger logger;
 };

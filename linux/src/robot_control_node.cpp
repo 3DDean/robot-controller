@@ -50,6 +50,7 @@ void robot_control_node::set_motion_target(const geometry_msgs::msg::Twist &msg)
 		}};
 
 	robotController.set_motion_target(target);
+	robotController.notify();
 }
 
 void robot_control_node::set_device_state(const set_device_state_message &msg)
@@ -59,11 +60,14 @@ void robot_control_node::set_device_state(const set_device_state_message &msg)
 	robotController.set_light_state(msg.state & (1 << 1));
 
 	robotController.set_horn_state(msg.state & (1 << 2));
+	robotController.notify();
 }
 
 void robot_control_node::set_motion_state(const std::shared_ptr<set_state_interface::Request> request,
 										  std::shared_ptr<set_state_interface::Response> response)
 {
 	robotController.set_motion_output_state(request->state ? 1 : 0);
+	robotController.notify();
+
 	response->result = true;
 }
