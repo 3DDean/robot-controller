@@ -103,15 +103,46 @@ struct robot_control_handler
 	robot_control_handler(rclcpp::Node &node);
 
 	void schedule_next_update(const uint32_t timeMS);
-	// This loop
+
+	/**
+	 * @brief Send updates to device
+	 * 
+	 */
 	void update();
+	
+	/**
+	 * @brief Set the device's motion target
+	 * 
+	 * @param target 
+	 */
 	void set_motion_target(velocity_target target);
 
+	/**
+	 * @brief Set the device's orientation target, if applicable
+	 * 
+	 * @param target 
+	 */
 	void set_orientation_target(orientation_target target);
 
+	/**
+	 * @brief Set the device's motion output state
+	 * 
+	 * @param enabled Target state
+	 */
 	void set_motion_output_state(bool enabled);
 
+	/**
+	 * @brief Set the device's light state
+	 * 
+	 * @param enable Target state
+	 */
 	void set_light_state(bool enable);
+
+	/**
+	 * @brief Set the device's horn state object
+	 * 
+	 * @param enable Target state
+	 */
 	void set_horn_state(bool enable);
 
 	/**
