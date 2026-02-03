@@ -29,7 +29,8 @@
 				"ms-vscode.cpptools-extension-pack",
 				"twxs.cmake",
 				"streetsidesoftware.code-spell-checker",
-				"xaver.clang-format"
+				"xaver.clang-format",
+				"cschlosser.doxdocgen"
 			]
 		}
 	},
