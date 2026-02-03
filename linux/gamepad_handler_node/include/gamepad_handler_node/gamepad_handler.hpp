@@ -165,10 +165,7 @@ class gamepad_handler_node : public rclcpp::Node
 			auto message = twist_message();
 
 			message.linear = geometry_msgs::msg::Vector3();
-			message.linear.x = throttle;
-
 			message.angular = geometry_msgs::msg::Vector3();
-			message.angular.x = rotation;
 
 			twistPublisher->publish(message);
 		}
