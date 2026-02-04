@@ -54,7 +54,7 @@ struct device_response
 	uint8_t args[64 - 3];
 
 	template <typename T>
-	bool read_args(T &arg, rclcpp::Logger& logger)
+	bool read_args(T &arg, rclcpp::Logger &logger)
 	{
 		if (argSize != sizeof(T))
 		{
@@ -66,7 +66,7 @@ struct device_response
 	}
 
 	template <typename T>
-	bool read_motor_args(T &arg, rclcpp::Logger& logger)
+	bool read_motor_args(T &arg, rclcpp::Logger &logger)
 	{
 		const uint32_t totalSize = sizeof(T) + sizeof(direct_motor_command_response);
 		if (argSize != totalSize)

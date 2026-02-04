@@ -40,7 +40,7 @@ struct packed_tuple<T>
  * @brief Get the total size of parameters
  *
  * @tparam ArgsT
- * @return size_t 
+ * @return size_t
  */
 template <typename... ArgsT>
 static constexpr size_t get_packed_size()

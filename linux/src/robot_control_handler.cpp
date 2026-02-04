@@ -123,10 +123,10 @@ void robot_control_handler::update()
 		schedule_next_update(genericCommandErrorDelay);
 		return;
 	}
-	
+
 	velocity_target velocityTargetValue = velocityTarget;
 
-	//Technically speaking this only works for the differential driver
+	// Technically speaking this only works for the differential driver
 	if (deviceVelocityTarget.linear.x != velocityTargetValue.linear.x ||
 		deviceVelocityTarget.rotational.z != velocityTargetValue.rotational.z)
 	{
@@ -158,12 +158,10 @@ void robot_control_handler::set_motion_output_state(bool enabled)
 
 void robot_control_handler::set_light_state(bool enable)
 {
-
 }
 
 void robot_control_handler::set_horn_state(bool enable)
 {
-
 }
 
 void robot_control_handler::set_motion_target(velocity_target target)

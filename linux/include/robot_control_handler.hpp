@@ -7,12 +7,12 @@
 #include <rclcpp/logger.hpp>
 #include <rclcpp/rclcpp.hpp>
 
+#include "concurrent_variable.hpp"
 #include "interfaces/motor_firmware.hpp"
 #include "interfaces/pico_robot_controller.hpp"
 #include "robot_command.hpp"
 #include "robot_hardware/interface.h"
 #include "robot_usb_communication.hpp"
-#include "concurrent_variable.hpp"
 #include <condition_variable>
 
 struct vec3
@@ -106,50 +106,51 @@ struct robot_control_handler
 
 	/**
 	 * @brief Send updates to device
-	 * 
+	 *
 	 */
 	void update();
-	
+
 	/**
 	 * @brief Set the device's motion target
-	 * 
-	 * @param target 
+	 *
+	 * @param target
 	 */
 	void set_motion_target(velocity_target target);
 
 	/**
 	 * @brief Set the device's orientation target, if applicable
-	 * 
-	 * @param target 
+	 *
+	 * @param target
 	 */
 	void set_orientation_target(orientation_target target);
 
 	/**
 	 * @brief Set the device's motion output state
-	 * 
+	 *
 	 * @param enabled Target state
 	 */
 	void set_motion_output_state(bool enabled);
 
 	/**
 	 * @brief Set the device's light state
-	 * 
+	 *
 	 * @param enable Target state
 	 */
 	void set_light_state(bool enable);
 
 	/**
 	 * @brief Set the device's horn state object
-	 * 
+	 *
 	 * @param enable Target state
 	 */
 	void set_horn_state(bool enable);
 
 	/**
 	 * @brief Notify processing thread so it can start processing
-	 * 
+	 *
 	 */
 	void notify();
+
   private:
 	template <typename... ArgsT>
 	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout);
