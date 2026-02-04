@@ -22,7 +22,7 @@ typedef void (*command_finished_callback)(command_result_buffer_t *buffer, uint3
  * @param data Data to be copied
  * @param size Amount to copy
  */
-void command_result_copy_args(command_result_buffer_t *buffer, void *data, uint32_t size);
+void command_result_copy_args(command_result_buffer_t *buffer, const void *data, uint32_t size);
 
 struct command_callback_data
 {

@@ -100,7 +100,7 @@ uint32_t motion_driver_get_error(motion_driver_t *driver, command_result_buffer_
 int motion_driver_clear_error(motion_driver_t *driver);
 
 void motion_driver_set_command_timeout_config(motion_driver_t *, command_timeout_config_t *);
-command_timeout_config_t *motion_driver_get_command_timeout_config(motion_driver_t *);
+const command_timeout_config_t *motion_driver_get_command_timeout_config(motion_driver_t *);
 
 void motion_driver_set_motor_heartbeat_config(motion_driver_t *driver, motor_heartbeat_config_packed_t *config);
 motor_heartbeat_config_packed_t motion_driver_get_motor_heartbeat_config(motion_driver_t *driver);

@@ -91,7 +91,7 @@ void motion_driver_set_command_timeout_config(motion_driver_t *driver, command_t
 	*targetConfig = *config;
 }
 
-command_timeout_config_t *motion_driver_get_command_timeout_config(motion_driver_t *driver)
+const command_timeout_config_t *motion_driver_get_command_timeout_config(motion_driver_t *driver)
 {
 	return driver->get_command_timeout_config(driver->driverPrivate);
 }
@@ -286,7 +286,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	}
 
 	case GET_MOTION_DRIVER_COMMAND_TIMEOUT_CONFIG: {
-		command_timeout_config_t *timeoutConfig = motion_driver_get_command_timeout_config(driver);
+		const command_timeout_config_t *timeoutConfig = motion_driver_get_command_timeout_config(driver);
 		command_result_copy_args(resultBuffer, timeoutConfig, sizeof(command_timeout_config_t));
 
 		resultBuffer->state = command_ok;
