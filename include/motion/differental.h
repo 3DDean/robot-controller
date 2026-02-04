@@ -31,7 +31,9 @@ enum motor_initialization_stage
 {
 	disarming_motor_motor_initialization_stage,
 	zeroing_velocity_motor_initialization_stage,
-	setting_motion_control_mode_initialization_stage
+	setting_motion_control_mode_initialization_stage,
+	disabling_sticky_bit,
+	finished_motor_initialization_stage = disabling_sticky_bit
 };
 
 typedef enum motor_initialization_stage motor_initialization_stage_t;

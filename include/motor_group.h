@@ -78,4 +78,6 @@ int motor_group_run_task(motor_group_t *motorGroup);
 void motor_group_enable_heartbeat(motor_group_t *motorGroup);
 void motor_group_disable_heartbeat(motor_group_t *motorGroup);
 
+int motor_group_disable_power_on_disarm_lock(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs);
+
 #endif

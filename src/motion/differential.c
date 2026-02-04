@@ -53,9 +53,11 @@ void differential_driver_motor_initialize_callback(command_result_buffer_t *resu
 	}
 	else
 	{
-		if (initializationState == setting_motion_control_mode_initialization_stage)
+		if (initializationState == finished_motor_initialization_stage)
 		{
 			differentialDriver.motionState.state = motion_driver_ready;
+			motor_group_enable_heartbeat(&differentialDriver.motorGroup);
+
 			deref_buffer((uint8_t *)results);
 
 			return;
@@ -94,8 +96,15 @@ void differential_driver_motor_initialize_callback(command_result_buffer_t *resu
 		}
 
 		case setting_motion_control_mode_initialization_stage: {
+			set_command_callback_userargs(callbackSlot, (void *)disabling_sticky_bit);
+			results->command = disabling_sticky_bit;
+
+			result = motor_group_disable_power_on_disarm_lock(&differentialDriver.motorGroup, differential_driver_motor_group_callback, callbackSlot);
 			// Set motor to ready
 			// set_command_callback_userargs(callbackSlot, (void *)setting_motion_control_mode_initialization_stage);
+			break;
+		}
+		case disabling_sticky_bit: {
 			break;
 		}
 		}
@@ -118,6 +127,7 @@ void differential_driver_motor_initialize_callback(command_result_buffer_t *resu
 
 int differential_driver_initialize_motors()
 {
+	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
 	differentialDriver.motionState.state = motion_driver_initializing;
 	command_callback_data_t *callbackSlot = NULL;
 
@@ -201,7 +211,6 @@ void differential_driver_arm_motor_group_callback(motor_group_command_result_t *
 	if (result == command_ok)
 	{
 		differentialDriver.motionState.isArmed = armed_motion_driver;
-		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
 	}
 	else
 	{
@@ -269,7 +278,6 @@ int differential_driver_disarm(void *ptr, motion_driver_disarm_reason_t disarmed
 	differentialDriver.motionState.disarmReason = disarmedReason;
 
 	result = motor_group_disarm(&differentialDriver.motorGroup, differential_driver_disarm_motor_group_callback, callbackData);
-	motor_group_disable_heartbeat(&differentialDriver.motorGroup);
 
 	if (callbackData && result != command_ok)
 		run_callback_with_args(callbackData, result, NULL, 0);
@@ -428,6 +436,8 @@ int differential_driver_init(void *ptr, uint8_t *args, uint32_t argSize)
 
 		differentialDriver.wheelSeparation = config->wheelSeparation;
 		differentialDriver.wheelCircumference = config->wheelCircumference;
+		motor_group_enable_heartbeat(&differentialDriver.motorGroup);
+
 		int result = differential_driver_initialize_motors();
 
 		return result;

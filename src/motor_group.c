@@ -162,6 +162,11 @@ int motor_group_set_modulation_method(motor_group_t *motorGroup, modulation_meth
 	return motor_group_send_command(motorGroup, SET_MODULATION_METHOD_MOTOR_COMMAND, args, argSize, callback, userArgs);
 }
 
+int motor_group_disable_power_on_disarm_lock(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs)
+{
+	return motor_group_send_command(motorGroup, DISABLE_POWER_DISARM_LOCK_COMMAND,  NULL, 0, callback, userArgs);
+}
+
 // args should be size of motors in motor group
 int motor_group_set_motion_targets(motor_group_t *motorGroup, float *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs)
 {
