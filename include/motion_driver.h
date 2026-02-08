@@ -4,7 +4,7 @@
 #include "buffer.h"
 #include "command.h"
 #include "motor_driver.h"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 #include <stddef.h>
 #include <stdint.h>
 

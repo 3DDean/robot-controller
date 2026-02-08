@@ -1,4 +1,5 @@
 #pragma once
+// #include "interfaces/motor_firmware.hpp"
 #include "packed_utils.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -35,17 +36,6 @@ struct controller_command<>
 	uint32_t timestamp;
 };
 
-// This should probably be temporary, but you know what they say about temporary solutions that work
-struct direct_motor_command_response
-{
-	uint8_t motor;
-
-	uint8_t command;
-	uint8_t state;
-	uint8_t ArgSize;
-	uint8_t args[];
-};
-
 struct device_response
 {
 	uint8_t command;
@@ -64,7 +54,7 @@ struct device_response
 		arg = *(T *)args;
 		return true;
 	}
-
+/*
 	template <typename T>
 	bool read_motor_args(T &arg, rclcpp::Logger &logger)
 	{
@@ -81,6 +71,7 @@ struct device_response
 		arg = *(T *)directResponse->args;
 		return true;
 	}
+ */
 };
 
 #pragma pack()

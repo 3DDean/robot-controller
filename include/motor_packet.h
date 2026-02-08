@@ -33,14 +33,6 @@ typedef struct motor_state_gd32_native
 	int32_t odometry;
 } motor_state_gd32_native;
 
-enum feedback_controller_enum
-{
-	direct_current_feedback_controller,
-	quadrature_current_feedback_controller,
-	velocity_feedback_controller,
-	angle_feedback_controller
-};
-
 typedef uint8_t feedback_controller_enum_t;
 
 typedef struct

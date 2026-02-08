@@ -2,6 +2,7 @@
 #define MOTOR_GROUP_INCLUDE
 
 #include "motor_driver.h"
+#include "robot_hardware/motor_interface.h"
 
 typedef struct motor_group motor_group_t;
 typedef struct motor_group_command_result motor_group_command_result_t;
@@ -62,15 +63,15 @@ int motor_group_send_command(motor_group_t *motorGroup, uint8_t commandID, const
 int motor_group_arm(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs);
 int motor_group_disarm(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs);
 
-int motor_group_set_motion_control_method(motor_group_t *motorGroup, motion_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs);
-int motor_group_set_modulation_method(motor_group_t *motorGroup, modulation_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs);
+int motor_group_set_motion_control_method(motor_group_t *motorGroup, motor_control_motion_control_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs);
+int motor_group_set_modulation_method(motor_group_t *motorGroup, motor_control_modulation_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs);
 
 // args should be size of motors in motor group
 int motor_group_set_motion_targets(motor_group_t *motorGroup, float *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs);
 
 int motor_group_get_control_configs(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs);
 
-int motor_group_set_motor_timeout_config(motor_group_t *motorGroup, motor_timeout_config_t *config, motor_group_command_callback callback, void *userArgs);
+int motor_group_set_motor_timeout_config(motor_group_t *motorGroup, communication_timeout_config_packed_t *config, motor_group_command_callback callback, void *userArgs);
 int motor_group_get_motor_timeout_config(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs);
 
 int motor_group_run_task(motor_group_t *motorGroup);

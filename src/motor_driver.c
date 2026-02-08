@@ -28,6 +28,9 @@ Motor state tracks
 #include <stdint.h>
 #include <string.h>
 
+#include "robot_hardware/motion_interface.h"
+#include "robot_hardware/motor_interface.h"
+
 #define MOTOR_HEADER_SIZE		2
 #define MAX_MOTOR_RESPONSE_SIZE (MOTOR_RECEIVING_BUFFER_SIZE - MOTOR_HEADER_SIZE)
 
@@ -40,13 +43,13 @@ Motor state tracks
 typedef struct motion_config_packed motion_config_packet_t;
 
 union motor_response_structures {
-	motion_config_packed_t motionConfig;
+	motion_control_config motionConfig;
 
 	set_feedback_controller_parameters getMotorPid;
 
 	pid_performance_metrics_packed getPidPreformanceMetrics;
 	motor_state_packed motorState;
-	motor_timeout_config_t motorTimeoutConfig;
+	communication_timeout_config_packed_t motorTimeoutConfig;
 	uint8_t data[64 - sizeof(command_result_buffer_t)];
 };
 
@@ -560,7 +563,7 @@ void motor_response_process_command(motor_driver_t *const motor)
 		motor->motionMethod = *(dataStart + 1);
 		response.motionConfig.modulationMethod = motor->modulationMethod;
 		response.motionConfig.motionMethod = motor->motionMethod;
-		argumentSize += sizeof(motion_config_packed_t);
+		argumentSize += sizeof(motion_control_config);
 		break;
 
 	case SET_MODULATION_METHOD_MOTOR_COMMAND:
@@ -644,9 +647,9 @@ void motor_response_process_command(motor_driver_t *const motor)
 		// response.command = GET_MEASURED_PID_METRICS_COMMAND_USB:
 		break;
 	case GET_MOTOR_TIMEOUT_CONFIG: {
-		motor_timeout_config_t *config = (motor_timeout_config_t *)dataStart;
+		communication_timeout_config_packed_t *config = (communication_timeout_config_packed_t *)dataStart;
 		response.motorTimeoutConfig = *config;
-		argumentSize += sizeof(motor_timeout_config_t);
+		argumentSize += sizeof(communication_timeout_config_packed_t);
 		break;
 	}
 	case SET_MOTOR_TIMEOUT_CONFIG: {
@@ -790,9 +793,9 @@ uint32_t get_motor_argument_size(uint8_t commandID)
 		return 0;
 
 	case SET_MODULATION_METHOD_MOTOR_COMMAND:
-		return sizeof(modulation_method_t);
+		return sizeof(motor_control_modulation_method_t);
 	case SET_MOTION_METHOD_MOTOR_COMMAND:
-		return sizeof(motion_method_t);
+		return sizeof(motor_control_motion_control_method_t);
 	case SET_MOTOR_MOTION_TARGET_COMMAND:
 		return sizeof(float);
 

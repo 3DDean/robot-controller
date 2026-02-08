@@ -148,14 +148,14 @@ int motor_group_disarm(motor_group_t *motorGroup, motor_group_command_callback c
 	return motor_group_send_command(motorGroup, DISARM_MOTOR_COMMAND, NULL, 0, callback, userArgs);
 }
 
-int motor_group_set_motion_control_method(motor_group_t *motorGroup, motion_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs)
+int motor_group_set_motion_control_method(motor_group_t *motorGroup, motor_control_motion_control_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs)
 {
 	assert(args);
 	assert(argSize);
 	return motor_group_send_command(motorGroup, SET_MOTION_METHOD_MOTOR_COMMAND, args, argSize, callback, userArgs);
 }
 
-int motor_group_set_modulation_method(motor_group_t *motorGroup, modulation_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs)
+int motor_group_set_modulation_method(motor_group_t *motorGroup, motor_control_modulation_method_t *args, uint32_t argSize, motor_group_command_callback callback, void *userArgs)
 {
 	assert(args);
 	assert(argSize);
@@ -193,9 +193,9 @@ int motor_group_get_control_configs(motor_group_t *motorGroup, motor_group_comma
 	return motor_group_send_command(motorGroup, GET_MOTOR_CONTROL_CONFIG_COMMAND, NULL, 0, callback, userArgs);
 }
 
-int motor_group_set_motor_timeout_config(motor_group_t *motorGroup, motor_timeout_config_t *config, motor_group_command_callback callback, void *userArgs)
+int motor_group_set_motor_timeout_config(motor_group_t *motorGroup, communication_timeout_config_packed_t *config, motor_group_command_callback callback, void *userArgs)
 {
-	return motor_group_send_command(motorGroup, SET_MOTOR_TIMEOUT_CONFIG, (uint8_t *)config, sizeof(motor_timeout_config_t) * motorGroup->count, callback, userArgs);
+	return motor_group_send_command(motorGroup, SET_MOTOR_TIMEOUT_CONFIG, (uint8_t *)config, sizeof(communication_timeout_config_packed_t) * motorGroup->count, callback, userArgs);
 }
 
 int motor_group_get_motor_timeout_config(motor_group_t *motorGroup, motor_group_command_callback callback, void *userArgs)

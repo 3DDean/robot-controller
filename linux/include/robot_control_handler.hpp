@@ -11,7 +11,7 @@
 #include "interfaces/motor_firmware.hpp"
 #include "interfaces/pico_robot_controller.hpp"
 #include "robot_command.hpp"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 #include "robot_usb_communication.hpp"
 #include <condition_variable>
 

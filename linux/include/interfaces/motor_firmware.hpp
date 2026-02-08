@@ -1,40 +1,12 @@
-#pragma pack(1)
+#pragma once
 #include "checksum.h"
 #include "fixed_point.hpp"
 #include "packed_utils.hpp"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
+#include "robot_hardware/motor_interface.h"
 #include <cstdint>
 
-template <typename... ArgsT>
-struct motor_hardware_command
-{
-	motor_hardware_command(uint32_t commandID, ArgsT... args)
-		: commandID(commandID),
-		  args(args...)
-	{
-		// Make sure we don't have issues with structure padding
-		static_assert(get_packed_size<ArgsT...>() == sizeof(packed_tuple<ArgsT...>));
-	}
-
-	uint32_t commandID;
-	uint32_t timestamp;
-	packed_tuple<ArgsT...> args;
-};
-
-template <>
-struct motor_hardware_command<>
-{
-	motor_hardware_command(uint32_t commandID)
-		: commandID(commandID)
-	{
-	}
-
-	uint32_t commandID;
-	uint32_t timestamp;
-};
-
-template <typename... ArgsT>
-motor_hardware_command(uint32_t, ArgsT...) -> motor_hardware_command<ArgsT...>;
+#pragma pack(1)
 
 struct limit_fixed_point
 {
@@ -154,97 +126,12 @@ struct motor_command_passthrough<>
 
 #pragma pack()
 
-struct command_response
-{
-	int transferred;
-	int received;
-	uint8_t buffer[64];
-};
-
 enum motor_hardware_result : int
 {
 	command_result_good = 0,
 	command_transfer_failed = (uint8_t)-1,
 	command_no_response_received = (uint8_t)-2
 };
-
-#define COMMAND_GROUP_OFFSET 5
-#define COMMAND_GROUP_MASK	 0xe0
-
-#define COMMAND_IDENTIFIER_OFFSET 0
-#define COMMAND_IDENTIFIER_MASK	  0x1F
-
-#define SYSTEM_COMMAND_GROUP		0 << COMMAND_GROUP_OFFSET
-#define COMMUNICATION_COMMAND_GROUP 1 << COMMAND_GROUP_OFFSET
-#define MOTOR_COMMAND_GROUP			2 << COMMAND_GROUP_OFFSET
-#define PERIPHERAL_COMMAND_GROUP	3 << COMMAND_GROUP_OFFSET
-#define UNKNOWN_COMMAND_GROUP		7 << COMMAND_GROUP_OFFSET
-
-typedef enum command_group_enum
-{
-	system_command_group = SYSTEM_COMMAND_GROUP,
-	communication_command_group = COMMUNICATION_COMMAND_GROUP,
-	motor_command_group = MOTOR_COMMAND_GROUP,
-	peripheral_command_group = PERIPHERAL_COMMAND_GROUP,
-	unknown_command_group = UNKNOWN_COMMAND_GROUP,
-} command_group_enum;
-
-enum native_motor_commands
-{
-	arm_motor_motor_control_command = 0 | motor_command_group,
-	disarm_motor_motor_control_command = 1 | motor_command_group,
-	get_motor_status_motor_control_command = 2 | motor_command_group,
-	get_motor_control_config_motor_control_command = 3 | motor_command_group,
-
-	set_modulation_method_motor_control_command = 4 | motor_command_group,
-	set_motion_method_motor_control_command = 5 | motor_command_group,
-
-	set_motion_target_motor_control_command = 6 | motor_command_group,
-
-	get_motor_error_motor_control_command = 7 | motor_command_group,
-
-	get_motor_pid_parameters_motor_control_command = 8 | motor_command_group,
-	set_motor_pid_parameters_motor_control_command = 9 | motor_command_group,
-
-	start_measuring_pid_metrics_motor_control_command = 10 | motor_command_group,
-	stop_measuring_pid_metrics_motor_control_command = 11 | motor_command_group,
-	get_pid_metrics_motor_control_command = 12 | motor_command_group,
-
-	get_low_pass_filter_parameters = 13 | motor_command_group,
-	set_low_pass_filter_parameters = 14 | motor_command_group,
-
-	save_motor_parameters = 15 | motor_command_group,
-	load_motor_parameters = 16 | motor_command_group,
-	clear_motor_parameters = 17 | motor_command_group,
-
-	get_available_peripherals_command = 0 | peripheral_command_group,
-	get_peripherals_state_command = 1 | peripheral_command_group,
-	set_light_state_command = 2 | peripheral_command_group,
-
-	keep_communications_alive_command = 0 | communication_command_group,
-	get_communications_timeout_config_command = 1 | communication_command_group,
-	set_communications_timeout_config_command = 2 | communication_command_group,
-
-	shutdown_system_command = 3 | communication_command_group
-};
-
-typedef enum command_response_enum
-{
-	command_parse_error = ((uint8_t)-1),
-	command_response_buffer_full = ((uint8_t)-2),
-	command_receive_buffer_full = ((uint8_t)-3),
-	command_unrecognized_group_error = ((uint8_t)-4),
-	command_checksum_error = ((uint8_t)-5),
-	command_timeout_error = ((uint8_t)-6),
-	command_unknown_internal_error = ((uint8_t)-7),
-	command_unknown_error = ((uint8_t)-8),
-	command_arguments_received_less_then_required = ((uint8_t)-9),
-	command_unknown_target = ((uint8_t)-10),
-	command_invalid_parameter = ((uint8_t)-11),
-	command_safety_check_failed = ((uint8_t)-12),
-	command_unrecognized_command_identifier = ((uint8_t)-13),
-	command_persistent_operation_failed = ((uint8_t)-14),
-} command_response_enum;
 
 const char *get_native_motor_command_name(uint8_t command);
 

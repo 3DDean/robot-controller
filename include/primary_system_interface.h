@@ -3,7 +3,7 @@
 
 #include "buffer.h"
 #include <stdint.h>
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 
 typedef struct command_table_entry
 {

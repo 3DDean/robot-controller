@@ -9,6 +9,7 @@
 #include "system_config.h"
 #include "usb_common.h"
 #include "usb_driver.h"
+#include "robot_hardware/motion_interface.h"
 
 extern motion_driver_t *motionDriver;
 

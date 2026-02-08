@@ -2,7 +2,7 @@
 #define MOTOR_DRIVER_INCLUDE
 
 #include "common/fixed_point.h"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 #include "uart.h"
 #include <assert.h>
 #include <stddef.h>
@@ -68,7 +68,7 @@ typedef enum response_state
  * @brief Type corrected
  *
  */
-typedef struct motor_state
+typedef struct motor_state_local
 {
 	uint8_t isArmed : 1;
 	uint8_t disarmReason : 7;
@@ -76,7 +76,7 @@ typedef struct motor_state
 	float current;
 	float voltage;
 	int32_t odometry;
-} motor_state;
+} motor_state_local;
 
 
 /**
@@ -118,7 +118,7 @@ typedef struct motor_driver
 	uint32_t failedHeartbeats;
 	uint64_t nextHeartbeatTime;
 
-	motor_state motorState;
+	motor_state_local motorState;
 
 	response_state_t responseState;
 

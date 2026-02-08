@@ -3,7 +3,7 @@
 #include "motor_driver.h"
 
 #include "hardware/powman.h"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 #include <assert.h>
 #include <string.h>
 
@@ -86,7 +86,7 @@ void differential_driver_motor_initialize_callback(command_result_buffer_t *resu
 			set_command_callback_userargs(callbackSlot, (void *)setting_motion_control_mode_initialization_stage);
 			results->command = setting_motion_control_mode_initialization_stage;
 
-			motion_method_t motionMethods[DIFFERENTIAL_MOTOR_COUNT] = {
+			motor_control_motion_control_method_t motionMethods[DIFFERENTIAL_MOTOR_COUNT] = {
 				velocity_motor_control_motion_control_method,
 				velocity_motor_control_motion_control_method};
 

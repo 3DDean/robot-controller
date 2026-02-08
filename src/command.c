@@ -2,7 +2,7 @@
 #include "assert.h"
 #include "buffer.h"
 #include "fifo_buffer.h"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 #include "system_config.h"
 #include <stddef.h>
 

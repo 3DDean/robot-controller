@@ -5,7 +5,7 @@
 #include "motion_driver.h"
 #include "motor_driver.h"
 #include "motor_group.h"
-#include "robot_hardware/interface.h"
+#include "robot_hardware/motion_interface.h"
 #include <stdint.h>
 
 // Motor only supports 2 motors do not change

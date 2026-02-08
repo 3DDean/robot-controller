@@ -1,4 +1,5 @@
 #include "interfaces/motor_firmware.hpp"
+#include "robot_hardware/motor_interface.h"
 
 const char *get_native_motor_command_name(uint8_t command)
 {
@@ -36,10 +37,6 @@ const char *get_native_motor_command_name(uint8_t command)
 	case get_pid_metrics_motor_control_command:
 		return "get_pid_metrics";
 
-	case get_available_peripherals_command:
-		return "get_available_peripherals";
-	case get_peripherals_state_command:
-		return "get_peripherals_state";
 	case set_light_state_command:
 		return "set_light_state";
 
