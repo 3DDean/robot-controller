@@ -1,9 +1,9 @@
-rosWorkspaceDirectory=/ros2_ws_test
+rosWorkspaceDirectory=/ros2_ws
 rosSourceDirectory=$rosWorkspaceDirectory/src
 
 sourceDirectory=/workspaces/hardware_bridge
 
-if [ ! -e $ ]; then
+if [ ! -e $rosWorkspaceDirectory ]; then
 mkdir $rosWorkspaceDirectory
 fi
 
@@ -20,7 +20,7 @@ create_workspace_symlink()
 	if [ ! -e $rosSourceDirectory/$1 ]; then
 		ln -s $2 $rosSourceDirectory/$1
 	else
-		if [! -L $rosSourceDirectory/$1]; then
+		if [ ! -L $rosSourceDirectory/$1 ]; then
 			echo "$1 is in place but is not a symlink"
 		else
 			echo "$1 in place"
