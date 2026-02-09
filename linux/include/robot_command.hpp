@@ -76,6 +76,12 @@ struct device_response
 
 #pragma pack()
 
+template<typename... ArgsT>
+inline uint32_t get_command_id(controller_command<ArgsT...> object)
+{
+	return object.commandID;
+}
+
 template <typename T>
 T *read_detail(uint8_t *&args, const uint8_t *end)
 {

@@ -20,6 +20,7 @@ set(SOURCE_FILES
 	robot_control_node.cpp
 	robot_control_handler.cpp
 	robot_motor_handler.cpp
+	robot_communication_handler.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)

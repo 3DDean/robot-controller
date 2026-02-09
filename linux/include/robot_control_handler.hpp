@@ -14,6 +14,7 @@
 #include "robot_hardware/motion_interface.h"
 #include "robot_usb_communication.hpp"
 #include <condition_variable>
+#include "robot_communication_handler.hpp"
 
 struct vec3
 {
@@ -88,7 +89,6 @@ struct motion_controller_config
 };
 
 // Number of motors for the motor driver
-#define MOTOR_COUNT 2
 
 struct robot_control_handler
 {
@@ -152,8 +152,6 @@ struct robot_control_handler
 	void notify();
 
   private:
-	template <typename... ArgsT>
-	bool send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout);
 
 	template <typename... ArgsT>
 	bool send_command(controller_command<ArgsT...> command, int32_t timeout);
@@ -162,12 +160,6 @@ struct robot_control_handler
 	bool send_command(controller_command<ArgsT...> command, ResponseT &responseObject, int32_t timeout);
 
 	bool open_communications();
-
-	void report_motor_error_detail(uint8_t motorResult, uint8_t *&args, uint8_t *end);
-
-	void report_motor_errors(device_response &response);
-
-	void report_error(uint32_t commandID, device_response &response);
 
 	bool get_motion_state(motion_driver_state_t &deviceState, uint32_t timeout);
 
@@ -192,7 +184,7 @@ struct robot_control_handler
 	std::chrono::milliseconds statusPeriod;
 	std::chrono::_V2::system_clock::time_point nextStatus;
 
-	robot_usb_communications communicationsDevice;
+	robot_communication_handler communicationsDevice;
 	concurrent_variable<motion_driver_state_t> targetMotionState;
 
 	concurrent_variable<velocity_target> velocityTarget;
@@ -205,45 +197,13 @@ struct robot_control_handler
 	rclcpp::Logger logger;
 };
 
-template <typename... ArgsT>
-bool robot_control_handler::send_command_common(controller_command<ArgsT...> command, device_response &response, int32_t timeout)
-{
-	int bytesTransferred = 0;
-	if (bytesTransferred = communicationsDevice.send(&command, sizeof(command), timeout); bytesTransferred <= 0)
-	{
-		RCLCPP_WARN(logger, "Failed to send command %i, error code %i", command.commandID, bytesTransferred);
-		return false;
-	}
-
-	if (bytesTransferred != sizeof(command))
-	{
-		RCLCPP_WARN(logger, "Command send incomplete. Sent %i out of %li", bytesTransferred, sizeof(command));
-		return false;
-	}
-
-	if (bytesTransferred = communicationsDevice.receive(&response, sizeof(response), timeout); bytesTransferred <= 0)
-	{
-		RCLCPP_WARN(logger, "Failed to receive command response for %i, error code %i", command.commandID, bytesTransferred);
-		return false;
-	}
-
-	if (response.state != command_ok &&
-		response.state != command_failed_no_error_to_get &&
-		response.state != command_failed_no_error_to_clear)
-	{
-		report_error(command.commandID, response);
-		return false;
-	}
-
-	return true;
-}
 
 template <typename... ArgsT>
 bool robot_control_handler::send_command(controller_command<ArgsT...> command, int32_t timeout)
 {
 	device_response response;
 
-	if (!send_command_common(command, response, timeout))
+	if (!communicationsDevice.send_command(command, response, timeout, logger))
 	{
 		return false;
 	}
@@ -256,7 +216,7 @@ bool robot_control_handler::send_command(controller_command<ArgsT...> command, R
 {
 	device_response response;
 
-	if (!send_command_common(command, response, timeout))
+	if (!communicationsDevice.send_command(command, response, timeout, logger))
 	{
 		return false;
 	}
