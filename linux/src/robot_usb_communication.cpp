@@ -69,7 +69,7 @@ usb_device_handle robot_usb_communications::open_device(usb_device_list &deviceL
 		}
 	}
 
-	if (failureCount++ == 0)
+	if (failureCount++ % 10 == 0)
 	{
 		RCLCPP_WARN(logger, "Failed to find target device");
 	}
