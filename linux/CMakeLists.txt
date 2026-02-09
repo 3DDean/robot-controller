@@ -19,6 +19,7 @@ set(SOURCE_FILES
 	robot_usb_communication.cpp
 	robot_control_node.cpp
 	robot_control_handler.cpp
+	robot_motor_handler.cpp
 	)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
