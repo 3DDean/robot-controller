@@ -15,9 +15,12 @@ template <typename... ArgsT>
 struct motor_passthrough_command
 {
 	//
-	motor_passthrough_command(motor_control_command_enum motorCmd, const ArgsT... args):
-		commandData(MOTOR_PASSTHROUGH_COMMAND, motorCmd, args...),
-		checksum(0)
+	motor_passthrough_command(
+		uint8_t motorID,
+		motor_control_command_enum motorCmd,
+		const ArgsT... args):
+			commandData(MOTOR_PASSTHROUGH_COMMAND, motorID, motorCmd, args...),
+			checksum(0)
 	{
 		checksum = compute_crc_checksum((uint8_t*)&commandData.args, sizeof(commandData.args));
 		//For constexpr checksums
@@ -28,22 +31,42 @@ struct motor_passthrough_command
 		// auto object_representation = std::bit_cast<std::array<std::byte, sizeof(T)>>(value);
 	}
 
-	controller_command<motor_command_identifier_t, ArgsT...> commandData;
+	controller_command<uint8_t, motor_command_identifier_t, ArgsT...> commandData;
 	uint16_t checksum;
 };
 
+template<typename... ArgsT>
+struct direct_motor_command_response;
+
 // This should probably be temporary, but you know what they say about temporary solutions that work
-struct direct_motor_command_response
+template<typename T>
+struct direct_motor_command_response<T>
 {
 	uint8_t motor;
 
 	uint8_t command;
 	uint8_t state;
 	uint8_t ArgSize;
-	uint8_t args[];
+	T args;
+};
+
+template<>
+struct direct_motor_command_response<>
+{
+	uint8_t motor;
+
+	uint8_t command;
+	uint8_t state;
+	uint8_t ArgSize;
 };
 
 #pragma pack()
+
+template<typename... ArgsT>
+inline uint32_t get_command_id(motor_passthrough_command<ArgsT...> object)
+{
+	return object.commandData.commandID;
+}
 
 template <typename... ArgsT>
 using motor_command = motor_passthrough_command<ArgsT...>;

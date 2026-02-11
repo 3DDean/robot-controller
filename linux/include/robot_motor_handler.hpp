@@ -5,13 +5,17 @@
 #include "robot_hardware/motion_interface.h"
 #include "robot_hardware/motor_interface.h"
 
+#include "robot_communication_handler.hpp"
 #include "robot_usb_communication.hpp"
 
 // This should be implemented as a pointer i
 struct robot_motor_handler
 {
-	robot_motor_handler(robot_usb_communications &communicationsDevice)
-		: communicationsDevice(communicationsDevice)
+	robot_motor_handler(robot_communication_handler &communicationsDevice, rclcpp::Node &node, uint8_t motorI)
+		: communicationsDevice(communicationsDevice),
+		  logger(node.get_logger()),
+		  motorID(motorID)
+
 	{}
 
 	/**
@@ -231,20 +235,83 @@ struct robot_motor_handler
 	bool set_indicator_light_usage(indicator_light_usage_enum_t indicatorLightUsage);
 
   private:
-	template <typename... ArgsT>
-	bool send_command(const motor_command<ArgsT...> command, int32_t timeout)
+	// template<
+	template <typename... CommandArgsT, typename... ResponseArgsT>
+	bool send_motor_command(const motor_command<CommandArgsT...> command,
+							direct_motor_command_response<ResponseArgsT...> &motorResponse, int32_t timeout)
 	{
-		assert(false);
+		device_response response;
 
-		return false;
+		if (!communicationsDevice.send_command(command, response, timeout, logger))
+		{
+			return false;
+		}
+
+		// TODO figure out how to have this handle incomplete reads
+		if (!response.read_args(motorResponse, logger))
+		{
+			// TODO attempt read
+
+			// With this one
+			return false;
+		}
+
+		// Check motor id received
+		if (motorResponse.motor != get<0>(command.commandData.args))
+		{
+			RCLCPP_WARN(logger, "Motor command mismatch sent %i, received %i", motorResponse.motor, get<0>(command.commandData.args));
+			return false;
+		}
+
+		if (motorResponse.state != 0)
+		{
+			RCLCPP_WARN(logger, "Motor command returned error code %i", motorResponse.state);
+			// TODO
+			return false;
+		}
+
+		return true;
 	}
+
+	template <typename... ArgsT>
+	bool send_command(const motor_command<ArgsT...> command, int32_t timeout);
 
 	template <typename ResponseT, typename... ArgsT>
-	bool send_command(const motor_command<ArgsT...> command, ResponseT &responseObject, int32_t timeout)
+	bool send_command(const motor_command<ArgsT...> command, ResponseT &responseObject, int32_t timeout);
+
+	uint8_t motorID;
+	robot_communication_handler &communicationsDevice;
+	rclcpp::Logger logger;
+};
+
+template <typename... ArgsT>
+bool robot_motor_handler::send_command(motor_command<ArgsT...> command, int32_t timeout)
+{
+	using direct_response = direct_motor_command_response<>;
+
+	// TODO implement reading of direct motor command
+	direct_response response;
+	// direct_response motorResponse;
+
+	if (!send_motor_command(command, response, timeout))
 	{
-		assert(false);
 		return false;
 	}
 
-	robot_usb_communications &communicationsDevice;
-};
+	return true;
+}
+
+template <typename ResponseT, typename... ArgsT>
+bool robot_motor_handler::send_command(motor_command<ArgsT...> command, ResponseT &responseObject, int32_t timeout)
+{
+	using direct_response = direct_motor_command_response<ResponseT>;
+
+	direct_response response;
+
+	if (!send_motor_command(command, response, timeout))
+	{
+		return false;
+	}
+	responseObject = response.args;
+	return true;
+}

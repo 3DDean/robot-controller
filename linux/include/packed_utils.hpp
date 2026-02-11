@@ -5,6 +5,7 @@
 // This class contains utilities for working with packed data
 
 #pragma pack(1)
+
 /**
  * @brief A tuple with no member padding
  *
@@ -55,3 +56,16 @@ static constexpr size_t get_packed_size()
 }
 
 #pragma pack()
+
+template <std::size_t i, typename HeadItem, typename... TailItems>
+auto &get(const packed_tuple<HeadItem, TailItems...> &tuple)
+{
+	 if constexpr (i != 0)
+	{
+		return get<i - 1>(tuple.rest);
+	}
+	else
+	{
+		return tuple.value;
+	}
+}
