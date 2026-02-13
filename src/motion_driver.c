@@ -369,6 +369,7 @@ void motor_passthrough_command_callback(command_result_buffer_t *response, uint3
 
 		if (totalArgSize + 3 < 64)
 		{
+			resultBuffer->state = response->state;
 			memcpy(passthroughArgs->args, response, size);
 
 			resultBuffer->argSize = totalArgSize;
