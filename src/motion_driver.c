@@ -324,7 +324,7 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 		callbackData->results = (command_result_buffer_t *)driver;
 		callbackData->resultSize = MOTOR_ENABLE_PASSTHROUGH_MAGIC_NUMBER;
 
-		motion_driver_disarm(driver, communication_timeout_motion_driver_disarm, passthroughEnableCallback);
+		return motion_driver_disarm(driver, communication_timeout_motion_driver_disarm, passthroughEnableCallback);
 	}
 	break;
 	case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
