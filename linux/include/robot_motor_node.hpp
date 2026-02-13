@@ -160,7 +160,7 @@ struct robot_motor_node : public rclcpp::Node
 			return;
 		}
 
-		while (commandFinishTime < std::chrono::_V2::system_clock::now() && rclcpp::ok())
+		while (commandFinishTime > std::chrono::_V2::system_clock::now() && rclcpp::ok())
 		{
 			if (goalHandle->is_canceling())
 			{
