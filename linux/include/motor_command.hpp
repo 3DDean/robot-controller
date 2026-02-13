@@ -6,6 +6,18 @@
 
 #pragma pack(1)
 
+template <typename... ArgsT>
+struct motor_arg_size
+{
+	static constexpr uint8_t size = (sizeof(ArgsT) + ...);
+};
+
+template <>
+struct motor_arg_size<>
+{
+	static constexpr uint8_t size = 0;
+};
+
 /**
  * @brief Structure for motor command using a passthrough command
  * 
@@ -18,11 +30,14 @@ struct motor_passthrough_command
 	motor_passthrough_command(
 		uint8_t motorID,
 		motor_control_command_enum motorCmd,
-		const ArgsT... args):
-			commandData(MOTOR_PASSTHROUGH_COMMAND, motorID, motorCmd, args...),
-			checksum(0)
+		const ArgsT... args)
+		: commandData(MOTOR_PASSTHROUGH_COMMAND, motorID),
+		  cmdArgs(PACKET_SYNCWORD,
+				  sizeof(motor_command_identifier_t) + motor_arg_size<ArgsT...>::size,
+				  motorCmd, convert_to_motor_native(args)...),
+		  checksum(0)
 	{
-		checksum = compute_crc_checksum((uint8_t*)&commandData.args, sizeof(commandData.args));
+		checksum = compute_crc_checksum((uint8_t *)&cmdArgs, sizeof(cmdArgs));
 		//For constexpr checksums
 		// Source - https://stackoverflow.com/a/74137713
 		// Posted by user17732522, modified by community. See post 'Timeline' for change history
@@ -31,7 +46,10 @@ struct motor_passthrough_command
 		// auto object_representation = std::bit_cast<std::array<std::byte, sizeof(T)>>(value);
 	}
 
-	controller_command<uint8_t, motor_command_identifier_t, ArgsT...> commandData;
+	using motor_syncword = uint8_t;
+	controller_command<uint8_t> commandData;
+	packed_tuple<motor_syncword, uint8_t, motor_command_identifier_t, typename motor_native_conversion<ArgsT>::type...> cmdArgs;
+	
 	uint16_t checksum;
 };
 

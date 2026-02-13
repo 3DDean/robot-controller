@@ -38,7 +38,7 @@ struct motor_native_conversion
 template <typename T>
 static inline constexpr auto convert_to_motor_native(T &args)
 {
-	return motor_native_conversion<T>::apply(args);
+	return motor_native_conversion<std::decay_t<T>>::apply(args);
 }
 
 template <>
