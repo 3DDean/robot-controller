@@ -1,0 +1,7 @@
+int8 mode
+float32 setpoint
+int32 duration
+---
+int8 result_code
+---
+int8 status_code

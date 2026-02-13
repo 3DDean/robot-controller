@@ -14,7 +14,8 @@ find_package(rosidl_default_generators REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
 	"srv/SetState.srv"
-	"msg/SetDeviceState.msg")
+	"msg/SetDeviceState.msg"
+	"action/RunMotor.action")
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
