@@ -242,6 +242,23 @@ struct robot_motor_handler
 	{
 		device_response response;
 
+		if(!communicationsDevice.is_good())
+		{
+			if(!communicationsDevice.attempt_open())
+			{
+			
+				RCLCPP_WARN(logger, "Failed to open communication device");
+				return false;
+			}
+				
+			if(!communicationsDevice.send_command(controller_command<>(ENABLE_MOTOR_COMMAND_PASSTHROUGH), response, timeout, logger)){
+				RCLCPP_WARN(logger, "Failed to enable motion passthrough");
+
+				return false;
+
+			}
+		}
+
 		if (!communicationsDevice.send_command(command, response, timeout, logger))
 		{
 			return false;
