@@ -11,6 +11,7 @@
 #include "log.hpp"
 
 #include "robot_control_node.hpp"
+#include "robot_motor_node.hpp"
 #include <iostream>
 
 // Initially taken from here https://github.com/libusb/libusb/discussions/1531
@@ -59,7 +60,7 @@ const char *get_bool_string(uint8_t value)
 int main(int argc, char *argv[])
 {
 	rclcpp::init(argc, argv);
-	rclcpp::spin(std::make_shared<robot_control_node>());
+	rclcpp::spin(std::make_shared<robot_motor_node>(0));
 	rclcpp::shutdown();
 
 	/* Odometry processing

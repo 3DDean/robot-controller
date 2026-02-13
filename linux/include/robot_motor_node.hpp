@@ -58,13 +58,13 @@ struct robot_motor_node : public rclcpp::Node
 	}
 
 	// TODO figure out how to get this im
-	robot_motor_node(robot_communication_handler &communicationsDevice, uint8_t targetMotor)
+	robot_motor_node(uint8_t targetMotor)
 		: Node("robot_motor_node"),
-		  handler(communicationsDevice, *this, targetMotor)
+		  handler(*this, targetMotor)
 	{
 		using namespace std::placeholders;
 
-		this->action_server = create_action_server<run_action>("run motor");
+		this->action_server = create_action_server<run_action>("run_motor");
 	}
 
   private:

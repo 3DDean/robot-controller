@@ -11,8 +11,8 @@
 // This should be implemented as a pointer i
 struct robot_motor_handler
 {
-	robot_motor_handler(robot_communication_handler &communicationsDevice, rclcpp::Node &node, uint8_t motorID)
-		: communicationsDevice(communicationsDevice),
+	robot_motor_handler(rclcpp::Node &node, uint8_t motorID)
+		: communicationsDevice(node),
 		  logger(node.get_logger()),
 		  motorID(motorID)
 
