@@ -117,13 +117,9 @@ struct robot_motor_node : public rclcpp::Node
 
 	// rclcpp_action
 	void execute(
-		const std::shared_ptr<
-			rclcpp_action::ServerGoalHandle<
-				run_motor_action>>
-			goalHandle,
+		const std::shared_ptr<rclcpp_action::ServerGoalHandle<run_motor_action>> goalHandle,
 		std::unique_lock<std::mutex> locked)
 	{
-
 		RCLCPP_INFO(this->get_logger(), "Executing goal");
 		rclcpp::Rate loop_rate(15);
 		const auto goal = goalHandle->get_goal();
