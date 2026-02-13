@@ -178,6 +178,9 @@ int motion_driver_process_command(motion_driver_t *driver, identifier_t identifi
 	{
 		switch (identifier)
 		{
+			case ENABLE_MOTOR_COMMAND_PASSTHROUGH:
+				resultBuffer->state = command_ok;
+				break;
 			case DISABLE_MOTOR_COMMAND_PASSTHROUGH:
 				driverState->state = motion_driver_initializing;
 				break;
