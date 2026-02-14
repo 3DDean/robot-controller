@@ -1,1 +1,0 @@
-SUBSYSTEMS=="usb", ATTRS{idVendor}=="3dde", ATTRS{idProduct}=="000c", GROUP="users", MODE="0666",  SYMLINK+="robot_controller_usb"
