@@ -10,6 +10,8 @@
 #include "robot_control_handler.hpp"
 #include "robot_control_interfaces/action/run_motor.hpp"
 #include "robot_control_interfaces/msg/set_device_state.hpp"
+#include "robot_control_interfaces/srv/get_feedback_parameters.hpp"
+#include "robot_control_interfaces/srv/set_feedback_parameters.hpp"
 #include "robot_control_interfaces/srv/set_state.hpp"
 #include "robot_motor_handler.hpp"
 #include "robot_usb_communication.hpp"
@@ -62,6 +64,8 @@ struct robot_motor_node : public rclcpp::Node
 
   private:
 	using run_action = robot_control_interfaces::action::RunMotor;
+	using set_feedback_parameters_service = robot_control_interfaces::srv::SetFeedbackParameters;
+	using get_feedback_parameters_service = robot_control_interfaces::srv::GetFeedbackParameters;
 
 	template <typename T>
 	rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID &uuid,
@@ -106,6 +110,14 @@ struct robot_motor_node : public rclcpp::Node
 			.detach();
 	}
 
+	void set_feedback_parameters(
+		const std::shared_ptr<set_feedback_parameters_service::Request> request,
+		std::shared_ptr<set_feedback_parameters_service::Response> response);
+
+	void get_feedback_parameters(
+		const std::shared_ptr<get_feedback_parameters_service::Request> request,
+		std::shared_ptr<get_feedback_parameters_service::Response> response);
+
 	using run_motor_action = robot_control_interfaces::action::RunMotor;
 
 	// rclcpp_action
@@ -114,9 +126,14 @@ struct robot_motor_node : public rclcpp::Node
 		std::unique_lock<std::mutex> locked);
 
 	std::chrono::_V2::system_clock::time_point commandFinishTime;
-	rclcpp_action::Server<run_action>::SharedPtr action_server;
+
 	robot_motor_handler handler;
 
 	std::mutex actionLock;
+
+	rclcpp_action::Server<run_action>::SharedPtr action_server;
+	rclcpp::Service<set_feedback_parameters_service>::SharedPtr setFeedbackParametersService;
+	rclcpp::Service<get_feedback_parameters_service>::SharedPtr getFeedbackParametersService;
+
 	// std::variant<std::monostate, motor_action_handler<run_action>> currentActionData;
 };

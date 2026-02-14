@@ -13,9 +13,14 @@ find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
+	"msg/Limit.msg"
+	"msg/FeedbackParameters.msg"
+	"srv/SetFeedbackParameters.srv"
+	"srv/GetFeedbackParameters.srv"
+	"action/RunMotor.action"
+
 	"srv/SetState.srv"
-	"msg/SetDeviceState.msg"
-	"action/RunMotor.action")
+	"msg/SetDeviceState.msg")
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

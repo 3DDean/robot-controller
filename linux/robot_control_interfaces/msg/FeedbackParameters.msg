@@ -1,0 +1,10 @@
+float32 proportional_gain
+float32 integrator_gain
+float32 differentiator_gain
+
+float32 low_pass_filter_time_constant
+
+float32 ramp_limit
+
+robot_control_interfaces/Limit output_limit
+robot_control_interfaces/Limit integrator_limit

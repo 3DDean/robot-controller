@@ -7,6 +7,89 @@ robot_motor_node::robot_motor_node(uint8_t targetMotor)
 	using namespace std::placeholders;
 
 	this->action_server = create_action_server<run_action>("run_motor");
+
+	setFeedbackParametersService = this->create_service<set_feedback_parameters_service>(
+		"set_feedback_parameters",
+		std::bind(&robot_motor_node::set_feedback_parameters, this, std::placeholders::_1, std::placeholders::_2));
+
+	getFeedbackParametersService = this->create_service<get_feedback_parameters_service>(
+		"get_feedback_parameters",
+		std::bind(&robot_motor_node::get_feedback_parameters, this, std::placeholders::_1, std::placeholders::_2));
+}
+
+void robot_motor_node::set_feedback_parameters(
+	const std::shared_ptr<set_feedback_parameters_service::Request> request,
+	std::shared_ptr<set_feedback_parameters_service::Response> response)
+{
+	std::unique_lock lock(actionLock, std::try_to_lock);
+	if (!lock)
+	{
+		response->result = -2;
+		return;
+	}
+
+	feedback_controller_parameters parameters{
+		.proportionalGain = request->parameters.proportional_gain,
+		.integratorGain = request->parameters.integrator_gain,
+		.differentiatorGain = request->parameters.differentiator_gain,
+
+		.lowPassFilterTimeConstant = request->parameters.low_pass_filter_time_constant,
+
+		.rampLimit = request->parameters.ramp_limit,
+
+		.outputLimit = (limit_packed){
+			.min = request->parameters.output_limit.min,
+			.max = request->parameters.output_limit.max,
+		},
+		.integratorLimit = (limit_packed){
+			.min = request->parameters.integrator_limit.min,
+			.max = request->parameters.integrator_limit.max,
+		}};
+
+	if (!handler.set_pid_parameters(request->target_controller, parameters))
+	{
+		RCLCPP_INFO(this->get_logger(), "Failed to set pid parameters");
+		response->result = -1;
+		return;
+	}
+	response->result = 0;
+}
+
+void robot_motor_node::get_feedback_parameters(
+	const std::shared_ptr<get_feedback_parameters_service::Request> request,
+	std::shared_ptr<get_feedback_parameters_service::Response> response)
+{
+	std::unique_lock lock(actionLock, std::try_to_lock);
+	if (!lock)
+	{
+		response->result = -2;
+		return;
+	}
+
+	set_feedback_controller_parameters feedbackParameters;
+	if (!handler.get_pid_parameters(request->target_controller, feedbackParameters))
+	{
+		response->result = -1;
+
+		RCLCPP_INFO(this->get_logger(), "Failed to get pid parameters");
+		return;
+	}
+
+	response->result = 0;
+
+	response->parameters.proportional_gain = feedbackParameters.parameters.proportionalGain;
+	response->parameters.integrator_gain = feedbackParameters.parameters.integratorGain;
+	response->parameters.differentiator_gain = feedbackParameters.parameters.differentiatorGain;
+
+	response->parameters.low_pass_filter_time_constant = feedbackParameters.parameters.lowPassFilterTimeConstant;
+
+	response->parameters.ramp_limit = feedbackParameters.parameters.rampLimit;
+
+	response->parameters.output_limit.min = feedbackParameters.parameters.outputLimit.min;
+	response->parameters.output_limit.max = feedbackParameters.parameters.outputLimit.max;
+
+	response->parameters.integrator_limit.min = feedbackParameters.parameters.integratorLimit.min;
+	response->parameters.integrator_limit.max = feedbackParameters.parameters.integratorLimit.max;
 }
 
 void robot_motor_node::execute(
