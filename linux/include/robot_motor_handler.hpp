@@ -235,27 +235,26 @@ struct robot_motor_handler
 	bool set_indicator_light_usage(indicator_light_usage_enum_t indicatorLightUsage);
 
   private:
-	// template<
 	template <typename... CommandArgsT, typename... ResponseArgsT>
 	bool send_motor_command(const motor_command<CommandArgsT...> command,
 							direct_motor_command_response<ResponseArgsT...> &motorResponse, int32_t timeout)
 	{
 		device_response response;
 
-		if(!communicationsDevice.is_good())
+		if (!communicationsDevice.is_good())
 		{
-			if(!communicationsDevice.attempt_open())
+			if (!communicationsDevice.attempt_open())
 			{
-			
+
 				RCLCPP_WARN(logger, "Failed to open communication device");
 				return false;
 			}
-				
-			if(!communicationsDevice.send_command(controller_command<>(ENABLE_MOTOR_COMMAND_PASSTHROUGH), response, timeout, logger)){
+
+			if (!communicationsDevice.send_command(controller_command<>(ENABLE_MOTOR_COMMAND_PASSTHROUGH), response, timeout, logger))
+			{
 				RCLCPP_WARN(logger, "Failed to enable motion passthrough");
 
 				return false;
-
 			}
 		}
 
@@ -308,7 +307,6 @@ bool robot_motor_handler::send_command(motor_command<ArgsT...> command, int32_t 
 
 	// TODO implement reading of direct motor command
 	direct_response response;
-	// direct_response motorResponse;
 
 	if (!send_motor_command(command, response, timeout))
 	{
