@@ -297,7 +297,7 @@ struct robot_motor_handler
 	bool send_command(const motor_command<ArgsT...> command, ResponseT &responseObject, int32_t timeout);
 
 	uint8_t motorID;
-	robot_communication_handler &communicationsDevice;
+	robot_communication_handler communicationsDevice;
 	rclcpp::Logger logger;
 };
 
