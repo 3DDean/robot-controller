@@ -18,32 +18,17 @@
 
 #include <variant>
 
-// template <typename T>
-// struct motor_action_handler;
-
-// template <>
-// struct motor_action_handler<robot_control_interfaces::action::RunMotor>
-// {
-// 	motor_action_handler(robot_motor_handler &handler, rclcpp::Node &parent)
-// 		: handler(handler),
-// 		  parent(parent)
-// 	//   lock(lock)
-// 	{}
-
-// 	void execute(
-// 		const std::shared_ptr<rclcpp_action::ServerGoalHandle<
-// 			robot_control_interfaces::action::RunMotor>>,
-// 		std::unique_lock<std::mutex> lock)
-// 	{
-// 	}
-
-// 	// std::unique_lock<std::mutex> lock;
-// 	rclcpp::Node &parent;
-// 	robot_motor_handler &handler;
-// };
-
 struct robot_motor_node : public rclcpp::Node
 {
+	robot_motor_node(uint8_t targetMotor);
+
+  private:
+	using run_action = robot_control_interfaces::action::RunMotor;
+	using run_motor_action = robot_control_interfaces::action::RunMotor;
+
+	using set_feedback_parameters_service = robot_control_interfaces::srv::SetFeedbackParameters;
+	using get_feedback_parameters_service = robot_control_interfaces::srv::GetFeedbackParameters;
+
 	template <typename ActionT>
 	auto create_action_server(const char *name)
 	{
@@ -58,14 +43,6 @@ struct robot_motor_node : public rclcpp::Node
 			std::bind(&robot_motor_node::handle_cancel<action_goal>, this, _1),
 			std::bind(&robot_motor_node::handle_accepted<ActionT>, this, _1));
 	}
-
-	// TODO figure out how to get this im
-	robot_motor_node(uint8_t targetMotor);
-
-  private:
-	using run_action = robot_control_interfaces::action::RunMotor;
-	using set_feedback_parameters_service = robot_control_interfaces::srv::SetFeedbackParameters;
-	using get_feedback_parameters_service = robot_control_interfaces::srv::GetFeedbackParameters;
 
 	template <typename T>
 	rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID &uuid,
@@ -118,9 +95,7 @@ struct robot_motor_node : public rclcpp::Node
 		const std::shared_ptr<get_feedback_parameters_service::Request> request,
 		std::shared_ptr<get_feedback_parameters_service::Response> response);
 
-	using run_motor_action = robot_control_interfaces::action::RunMotor;
-
-	// rclcpp_action
+	// Run motor executor
 	void execute(
 		const std::shared_ptr<rclcpp_action::ServerGoalHandle<run_motor_action>> goalHandle,
 		std::unique_lock<std::mutex> locked);
@@ -134,6 +109,4 @@ struct robot_motor_node : public rclcpp::Node
 	rclcpp_action::Server<run_action>::SharedPtr action_server;
 	rclcpp::Service<set_feedback_parameters_service>::SharedPtr setFeedbackParametersService;
 	rclcpp::Service<get_feedback_parameters_service>::SharedPtr getFeedbackParametersService;
-
-	// std::variant<std::monostate, motor_action_handler<run_action>> currentActionData;
 };
