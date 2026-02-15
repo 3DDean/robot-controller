@@ -11,6 +11,9 @@
 
 	// "postCreateCommand": "bash ros2_setup_workspace.bash",
 
+	"workspaceMount": "source=${localWorkspaceFolder},target=/ros2_ws/src,type=bind",
+	"workspaceFolder": "/ros2_ws/src",
+
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
 
