@@ -15,6 +15,7 @@
   <depend>rclcpp</depend>
   <depend>geometry_msgs</depend>
   <depend>robot_control_interfaces</depend>
+  <depend>robot_controller_firmware</depend>
 
   <exec_depend>ros2launch</exec_depend>
   <export>

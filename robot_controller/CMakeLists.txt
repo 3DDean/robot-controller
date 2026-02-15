@@ -11,6 +11,7 @@ if(ROS_BUILD)
 
 	find_package(rclcpp_action REQUIRED)
 	find_package(rclcpp_components REQUIRED)
+	find_package(robot_controller_firmware REQUIRED)
 endif()
 
 set(SOURCE_FILES 
@@ -44,7 +45,7 @@ if(ROS_BUILD)
 		robot_control_interfaces
 		rclcpp_action
   		rclcpp_components
-		)
+		robot_controller_firmware)
 
 	target_include_directories(hardware_controller_linux_driver PUBLIC
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
