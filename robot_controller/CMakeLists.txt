@@ -25,14 +25,13 @@ set(SOURCE_FILES
 	robot_control_handler.cpp
 	robot_motor_handler.cpp
 	robot_communication_handler.cpp
-	robot_motor_node.cpp
-	)
+	robot_motor_node.cpp)
 
 list(TRANSFORM SOURCE_FILES PREPEND src/)
 
 add_executable(hardware_controller_linux_driver ${SOURCE_FILES})
 
-target_include_directories(hardware_controller_linux_driver PRIVATE include	../include_public)
+target_include_directories(hardware_controller_linux_driver PRIVATE include)
 
 set_property(TARGET hardware_controller_linux_driver PROPERTY CXX_STANDARD 20)
 target_link_libraries(hardware_controller_linux_driver usb-1.0)
