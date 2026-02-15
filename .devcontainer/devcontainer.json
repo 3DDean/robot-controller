@@ -9,7 +9,7 @@
 		"dockerfile": "../Dockerfile"
 	},
 
-	"postCreateCommand": "bash ros2_setup_workspace.bash",
+	// "postCreateCommand": "bash ros2_setup_workspace.bash",
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},
